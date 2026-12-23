@@ -38,8 +38,8 @@ These run on your client only, so they work on any server.
 Open *Mods > True Seasons > Config*. You can set the hemisphere, choose which trees are evergreen, and turn each effect
 off or down (particles, ambience volume, snow, branches, sky events, frost on the screen and more).
 
-Leaves from other mods are supported when they follow the usual naming: `maple_leaves` grows branches from
-`block/maple_log`. If no such texture exists, those trees simply keep their leaves.
+Branches use the bark of the log they are attached to, so trees from other mods should match too. If a mod's evergreens
+lose their leaves, add them to the evergreen list.
 
 ## Development
 

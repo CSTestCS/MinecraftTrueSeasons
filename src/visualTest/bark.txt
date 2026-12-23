@@ -1,0 +1,111 @@
+server gamerule advance_time false
+server gamerule advance_weather false
+server gamerule send_command_feedback false
+server weather clear
+server gamemode spectator @a
+hide
+server time set 5000
+client trueseasons date 11 30
+biome minecraft:plains 0
+server execute as @a at @s run tp @s ~ 150 ~ 0 12
+wait 60
+server execute as @a at @s run fill ~-20 138 ~4 ~20 139 ~20 minecraft:grass_block
+server execute as @a at @s run fill ~-12 143 ~9 ~-7 146 ~14 minecraft:oak_leaves[distance=7,persistent=false]
+server execute as @a at @s run fill ~-9 140 ~12 ~-9 145 ~12 minecraft:birch_log
+server execute as @a at @s run fill ~-6 143 ~9 ~-1 146 ~14 minecraft:oak_leaves[distance=7,persistent=false]
+server execute as @a at @s run fill ~-3 140 ~12 ~-3 145 ~12 minecraft:cherry_log
+server execute as @a at @s run fill ~0 143 ~9 ~5 146 ~14 minecraft:oak_leaves[distance=7,persistent=false]
+server execute as @a at @s run fill ~3 140 ~12 ~3 145 ~12 minecraft:dark_oak_log
+server execute as @a at @s run fill ~6 143 ~9 ~11 146 ~14 minecraft:oak_leaves[distance=7,persistent=false]
+server execute as @a at @s run fill ~9 140 ~12 ~9 145 ~12 minecraft:oak_log
+wait 60
+server execute as @a at @s run tp @s ~ 145 ~-1 0 8
+wait 40
+chunks
+wait 20
+shot j_mixed
+server weather clear
+client trueseasons date 1 15
+server execute as @a at @s run tp @s ~79 ~ ~0
+wait 4
+server execute as @a at @s run tp @s ~-88 ~ ~150
+wait 7
+server execute as @a at @s run tp @s ~97 ~ ~-150
+wait 10
+server execute as @a at @s run tp @s ~-106 ~ ~0
+wait 1
+server execute as @a at @s run tp @s ~115 ~ ~150
+wait 4
+server execute as @a at @s run tp @s ~-124 ~ ~-150
+wait 7
+server execute as @a at @s run tp @s ~133 ~ ~0
+wait 10
+server execute as @a at @s run tp @s ~-142 ~ ~150
+wait 1
+server execute as @a at @s run tp @s ~151 ~ ~-150
+wait 4
+server execute as @a at @s run tp @s ~-160 ~ ~0
+wait 7
+server execute as @a at @s run tp @s ~169 ~ ~150
+wait 10
+server execute as @a at @s run tp @s ~-178 ~ ~-150
+wait 1
+server execute as @a at @s run tp @s ~187 ~ ~0
+wait 4
+server execute as @a at @s run tp @s ~-196 ~ ~150
+wait 7
+server execute as @a at @s run tp @s ~205 ~ ~-150
+wait 10
+server execute as @a at @s run tp @s ~-214 ~ ~0
+wait 1
+server execute as @a at @s run tp @s ~223 ~ ~150
+wait 4
+server execute as @a at @s run tp @s ~-232 ~ ~-150
+wait 7
+server execute as @a at @s run tp @s ~241 ~ ~0
+wait 10
+server execute as @a at @s run tp @s ~-250 ~ ~150
+wait 1
+server execute as @a at @s run tp @s ~259 ~ ~-150
+wait 4
+server execute as @a at @s run tp @s ~-268 ~ ~0
+wait 7
+server execute as @a at @s run tp @s ~277 ~ ~150
+wait 10
+server execute as @a at @s run tp @s ~-286 ~ ~-150
+wait 1
+server execute as @a at @s run tp @s ~295 ~ ~0
+wait 4
+server execute as @a at @s run tp @s ~-304 ~ ~150
+wait 7
+server execute as @a at @s run tp @s ~313 ~ ~-150
+wait 10
+server execute as @a at @s run tp @s ~-322 ~ ~0
+wait 1
+server execute as @a at @s run tp @s ~331 ~ ~150
+wait 4
+server execute as @a at @s run tp @s ~-340 ~ ~-150
+wait 7
+server execute as @a at @s run tp @s ~349 ~ ~0
+wait 10
+server execute as @a at @s run tp @s ~-358 ~ ~150
+wait 1
+server execute as @a at @s run tp @s ~367 ~ ~-150
+wait 4
+server execute as @a at @s run tp @s ~-376 ~ ~0
+wait 7
+server execute as @a at @s run tp @s ~385 ~ ~150
+wait 10
+server execute as @a at @s run tp @s ~-394 ~ ~-150
+wait 1
+server execute as @a at @s run tp @s ~403 ~ ~0
+wait 4
+server execute as @a at @s run tp @s ~-412 ~ ~150
+wait 7
+server execute as @a at @s run tp @s ~421 ~ ~-150
+wait 10
+server execute as @a at @s run tp @s ~-430 ~ ~0
+wait 1
+wait 100
+chunks
+quit

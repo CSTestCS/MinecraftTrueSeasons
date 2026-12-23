@@ -43,9 +43,9 @@ public final class LeafKind {
     public final int[] palette;
     /** Trees of this kind may carry blossom in spring, in this colour; 0 for none. */
     public final int blossom;
+    /** Best guess from the name, for leaves that are not attached to any log. */
     public final Identifier logTexture;
     private final Identifier id;
-    private volatile boolean hasBranches;
 
     private LeafKind(Identifier id) {
         this.id = id;
@@ -98,16 +98,11 @@ public final class LeafKind {
         return Noise.smooth(pos.getX(), pos.getZ(), 6.5F, 11);
     }
 
-    /** Without a matching log texture there is nothing to make branches from, so such leaves stay on. */
-    public void setHasBranches(boolean hasBranches) {
-        this.hasBranches = hasBranches;
-    }
-
     /** Has this leaf block dropped its leaves? */
     public boolean isBare(BlockState state, BlockPos pos, int climate) {
         SeasonState season = SeasonClock.get();
         float share = season.bareness * Climate.seasonality(climate);
-        if (share <= 0 || !hasBranches || !Config.BARE_BRANCHES.get() || state.getValue(LeavesBlock.PERSISTENT) && !Config.PLACED_LEAVES.get() || isEvergreen()) {
+        if (share <= 0 || !Config.BARE_BRANCHES.get() || state.getValue(LeavesBlock.PERSISTENT) && !Config.PLACED_LEAVES.get() || isEvergreen()) {
             return false;
         }
         return share >= 0.98F || treeNoise(pos) * 0.6F + Noise.unit(pos, 12) * 0.4F < share;

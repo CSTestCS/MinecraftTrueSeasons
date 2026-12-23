@@ -5,11 +5,14 @@ import com.trueseasons.client.LeafKind;
 import com.trueseasons.client.world.Decorations;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Function;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.texture.SpriteLoader;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.event.ModelEvent;
+import org.jspecify.annotations.Nullable;
 
 /** Wraps the finished models of every leaf block. Runs again whenever resource packs change. */
 public final class ModelInstaller {
@@ -22,13 +25,19 @@ public final class ModelInstaller {
         TextureAtlasSprite bud = sprite(atlas, TrueSeasons.id("block/bud"));
         TextureAtlasSprite blossom = sprite(atlas, TrueSeasons.id("block/blossom"));
         Map<BlockStateModel, BlockStateModel> wrapped = new HashMap<>();
-        event.getBakingResult().blockStateModels().replaceAll((state, model) -> {
+        Map<BlockState, BlockStateModel> models = event.getBakingResult().blockStateModels();
+        // The particle texture of a log is its bark, whatever the mod it comes from calls the file.
+        Function<BlockState, @Nullable TextureAtlasSprite> barkOf = log -> {
+            BlockStateModel model = models.get(log.getBlock().defaultBlockState());
+            return model == null ? null : model.particleMaterial().sprite();
+        };
+        models.replaceAll((state, model) -> {
             LeafKind kind = LeafKind.of(state);
             if (kind == null) {
                 return model;
             }
             String plain = kind.look == LeafKind.Look.AUTUMN_ONLY ? "block/birch_leaves" : "block/oak_leaves";
-            return wrapped.computeIfAbsent(model, original -> new SeasonalLeavesModel(original, kind, atlas.getSprite(kind.logTexture), snow, bud,
+            return wrapped.computeIfAbsent(model, original -> new SeasonalLeavesModel(original, kind, barkOf, atlas.getSprite(kind.logTexture), snow, bud,
                 sprite(atlas, Identifier.withDefaultNamespace(plain)), blossom));
         });
         Decorations.rebuild(id -> sprite(atlas, id));

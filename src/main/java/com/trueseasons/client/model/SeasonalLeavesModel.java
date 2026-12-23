@@ -6,6 +6,9 @@ import com.trueseasons.season.Noise;
 import com.trueseasons.season.SeasonClock;
 import com.trueseasons.season.SeasonState;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
@@ -30,19 +33,22 @@ public final class SeasonalLeavesModel extends DelegateBlockStateModel {
     };
 
     private final LeafKind kind;
-    private final @Nullable BranchLibrary branches;
-    private final Material.Baked barkParticle;
+    private final Function<BlockState, @Nullable TextureAtlasSprite> barkOf;
+    private final @Nullable TextureAtlasSprite ownBark;
+    /** One library per kind of bark: where crowns touch, a leaf block may hang from a different kind of tree. */
+    private final Map<TextureAtlasSprite, BranchLibrary> branches = new ConcurrentHashMap<>();
+    private final Function<TextureAtlasSprite, BranchLibrary> newLibrary;
     private final BlockStateModelPart plainLeaves;
     private final BlockStateModelPart blossom;
 
-    SeasonalLeavesModel(BlockStateModel original, LeafKind kind, @Nullable TextureAtlasSprite bark, TextureAtlasSprite snow, TextureAtlasSprite bud,
-        TextureAtlasSprite plainLeaves, TextureAtlasSprite blossom) {
+    SeasonalLeavesModel(BlockStateModel original, LeafKind kind, Function<BlockState, @Nullable TextureAtlasSprite> barkOf,
+        @Nullable TextureAtlasSprite ownBark, TextureAtlasSprite snow, TextureAtlasSprite bud, TextureAtlasSprite plainLeaves, TextureAtlasSprite blossom) {
         super(original);
         this.kind = kind;
-        kind.setHasBranches(bark != null);
+        this.barkOf = barkOf;
+        this.ownBark = ownBark;
         int budColor = ARGB.opaque(kind.look == LeafKind.Look.SPRING_ONLY ? 0xF29CC4 : 0xA9C95A);
-        this.branches = bark == null ? null : new BranchLibrary(bark, snow, bud, budColor);
-        this.barkParticle = bark == null ? original.particleMaterial() : new Material.Baked(bark, false);
+        this.newLibrary = bark -> new BranchLibrary(bark, snow, bud, budColor);
         this.plainLeaves = cube(Quads.material(plainLeaves, 0, true), -1, 0);
         this.blossom = cube(Quads.material(blossom, -1, true), ARGB.opaque(kind.blossom), 0.004F);
     }
@@ -65,9 +71,12 @@ public final class SeasonalLeavesModel extends DelegateBlockStateModel {
     @Override
     public void collectParts(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, List<BlockStateModelPart> parts) {
         int climate = Climate.sample(level, pos);
-        if (branches != null && kind.isBare(state, pos, climate)) {
-            growBranches(level, pos, state, climate, parts);
-            return;
+        if (kind.isBare(state, pos, climate)) {
+            TextureAtlasSprite bark = barkAt(level, pos, state);
+            if (bark != null) {
+                growBranches(branches.computeIfAbsent(bark, newLibrary), level, pos, state, climate, parts);
+                return;
+            }
         }
         if (kind.isSwapped(pos, climate)) {
             parts.add(plainLeaves);
@@ -79,7 +88,22 @@ public final class SeasonalLeavesModel extends DelegateBlockStateModel {
         }
     }
 
-    private void growBranches(BlockAndTintGetter level, BlockPos pos, BlockState state, int climate, List<BlockStateModelPart> parts) {
+    /** Follows the limb back to the log it grows from. Every block along a limb ends up at the same log, so they all match. */
+    private @Nullable TextureAtlasSprite barkAt(BlockAndTintGetter level, BlockPos pos, BlockState state) {
+        BlockPos.MutableBlockPos cursor = pos.mutable();
+        for (int distance = state.getValue(LeavesBlock.DISTANCE); distance > 0; distance--) {
+            Direction parent = parentOf(level, cursor, distance);
+            if (parent == null) {
+                return ownBark;
+            }
+            cursor.move(parent);
+        }
+        TextureAtlasSprite bark = barkOf.apply(level.getBlockState(cursor));
+        return bark != null ? bark : ownBark;
+    }
+
+    private void growBranches(BranchLibrary branches, BlockAndTintGetter level, BlockPos pos, BlockState state, int climate,
+        List<BlockStateModelPart> parts) {
         SeasonState season = SeasonClock.get();
         int own = state.getValue(LeavesBlock.DISTANCE);
         boolean snowy = Climate.snow(season, climate) > 0.25F + Noise.unit(pos, 44) * 0.5F;
@@ -126,7 +150,8 @@ public final class SeasonalLeavesModel extends DelegateBlockStateModel {
     public Material.Baked particleMaterial(BlockAndTintGetter level, BlockPos pos, BlockState state) {
         int climate = Climate.sample(level, pos);
         if (kind.isBare(state, pos, climate)) {
-            return barkParticle;
+            TextureAtlasSprite bark = barkAt(level, pos, state);
+            return bark != null ? new Material.Baked(bark, false) : super.particleMaterial(level, pos, state);
         }
         return kind.isSwapped(pos, climate) ? plainLeaves.particleMaterial() : super.particleMaterial(level, pos, state);
     }
