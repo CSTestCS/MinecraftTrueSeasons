@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "com.trueseasons.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["ClientLevelMixin", "LeavesBlockMixin", "ShadeCacheMixin", "WeatherEffectRendererMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

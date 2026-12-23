@@ -1,0 +1,6 @@
+license="MIT"
+[[mods]]
+modId="visualtest"
+version="1"
+displayName="True Seasons visual test"
+description="Development only."

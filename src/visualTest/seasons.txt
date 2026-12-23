@@ -1,0 +1,30 @@
+# The same forest on seven days of the year. Screenshots land in run-visual/screenshots.
+server gamerule advance_time false
+server gamerule advance_weather false
+server time set 3000
+server weather clear
+server gamemode spectator @a
+biome minecraft:forest 9
+server execute as @a at @s run tp @s ~ ~ ~ 45 18
+client trueseasons date 1 15
+chunks
+shot winter
+client trueseasons date 3 20
+chunks
+shot early_spring
+client trueseasons date 4 25
+chunks
+shot spring
+client trueseasons date 7 10
+chunks
+shot summer
+client trueseasons date 10 14
+chunks
+shot autumn
+client trueseasons date 11 3
+chunks
+shot late_autumn
+client trueseasons date 12 1
+chunks
+shot bare
+quit

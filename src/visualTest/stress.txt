@@ -1,0 +1,106 @@
+server gamerule advance_time false
+server gamerule advance_weather false
+server gamerule send_command_feedback false
+server weather clear
+server gamemode spectator @a
+hide
+client trueseasons date 1 15
+server execute as @a at @s run tp @s ~79 ~ ~0
+wait 4
+server execute as @a at @s run tp @s ~-88 ~ ~150
+wait 7
+server execute as @a at @s run tp @s ~97 ~ ~-150
+wait 10
+server execute as @a at @s run tp @s ~-106 ~ ~0
+wait 1
+server execute as @a at @s run tp @s ~115 ~ ~150
+wait 4
+server execute as @a at @s run tp @s ~-124 ~ ~-150
+wait 7
+server execute as @a at @s run tp @s ~133 ~ ~0
+wait 10
+server execute as @a at @s run tp @s ~-142 ~ ~150
+wait 1
+server execute as @a at @s run tp @s ~151 ~ ~-150
+wait 4
+server execute as @a at @s run tp @s ~-160 ~ ~0
+wait 7
+server execute as @a at @s run tp @s ~169 ~ ~150
+wait 10
+server execute as @a at @s run tp @s ~-178 ~ ~-150
+wait 1
+server execute as @a at @s run tp @s ~187 ~ ~0
+wait 4
+server execute as @a at @s run tp @s ~-196 ~ ~150
+wait 7
+server execute as @a at @s run tp @s ~205 ~ ~-150
+wait 10
+server execute as @a at @s run tp @s ~-214 ~ ~0
+wait 1
+server execute as @a at @s run tp @s ~223 ~ ~150
+wait 4
+server execute as @a at @s run tp @s ~-232 ~ ~-150
+wait 7
+server execute as @a at @s run tp @s ~241 ~ ~0
+wait 10
+server execute as @a at @s run tp @s ~-250 ~ ~150
+wait 1
+server execute as @a at @s run tp @s ~259 ~ ~-150
+wait 4
+server execute as @a at @s run tp @s ~-268 ~ ~0
+wait 7
+server execute as @a at @s run tp @s ~277 ~ ~150
+wait 10
+server execute as @a at @s run tp @s ~-286 ~ ~-150
+wait 1
+server execute as @a at @s run tp @s ~295 ~ ~0
+wait 4
+server execute as @a at @s run tp @s ~-304 ~ ~150
+wait 7
+server execute as @a at @s run tp @s ~313 ~ ~-150
+wait 10
+server execute as @a at @s run tp @s ~-322 ~ ~0
+wait 1
+server execute as @a at @s run tp @s ~331 ~ ~150
+wait 4
+server execute as @a at @s run tp @s ~-340 ~ ~-150
+wait 7
+server execute as @a at @s run tp @s ~349 ~ ~0
+wait 10
+server execute as @a at @s run tp @s ~-358 ~ ~150
+wait 1
+server execute as @a at @s run tp @s ~367 ~ ~-150
+wait 4
+server execute as @a at @s run tp @s ~-376 ~ ~0
+wait 7
+server execute as @a at @s run tp @s ~385 ~ ~150
+wait 10
+server execute as @a at @s run tp @s ~-394 ~ ~-150
+wait 1
+server execute as @a at @s run tp @s ~403 ~ ~0
+wait 4
+server execute as @a at @s run tp @s ~-412 ~ ~150
+wait 7
+server execute as @a at @s run tp @s ~421 ~ ~-150
+wait 10
+server execute as @a at @s run tp @s ~-430 ~ ~0
+wait 1
+client trueseasons date 7 5
+biome minecraft:dappled_forest 3
+server execute as @a at @s run tp @s ~ ~ ~ 200 14
+server time set 5000
+wait 40
+chunks
+wait 40
+shot g_dappled_summer
+biome minecraft:plains 2
+server time set 14500
+server execute as @a at @s run tp @s ~ ~ ~ 45 5
+wait 200
+shot g_fireflies
+client trueseasons date 11 5
+server time set 23500
+wait 160
+chunks
+shot g_mist
+quit

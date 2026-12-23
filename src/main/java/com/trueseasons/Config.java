@@ -1,0 +1,80 @@
+package com.trueseasons;
+
+import java.util.List;
+import net.neoforged.neoforge.common.ModConfigSpec;
+
+public final class Config {
+    public enum Hemisphere {
+        AUTO,
+        NORTHERN,
+        SOUTHERN
+    }
+
+    private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
+
+    // calendar
+    public static final ModConfigSpec.EnumValue<Hemisphere> HEMISPHERE;
+    public static final ModConfigSpec.BooleanValue ASTRONOMICAL;
+    // trees
+    public static final ModConfigSpec.BooleanValue SEASONAL_COLORS;
+    public static final ModConfigSpec.BooleanValue BARE_BRANCHES;
+    public static final ModConfigSpec.BooleanValue PLACED_LEAVES;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> EVERGREENS;
+    // ground
+    public static final ModConfigSpec.BooleanValue SNOW_COVER;
+    public static final ModConfigSpec.BooleanValue GROUND_DETAILS;
+    // air
+    public static final ModConfigSpec.BooleanValue SEASONAL_WEATHER;
+    public static final ModConfigSpec.BooleanValue ATMOSPHERE;
+    public static final ModConfigSpec.BooleanValue SKY_EVENTS;
+    public static final ModConfigSpec.DoubleValue PARTICLES;
+    public static final ModConfigSpec.BooleanValue FROST_OVERLAY;
+    // sound
+    public static final ModConfigSpec.DoubleValue AMBIENCE_VOLUME;
+    public static final ModConfigSpec.BooleanValue FOOTSTEPS;
+    public static final ModConfigSpec.BooleanValue MUSIC;
+    // interface
+    public static final ModConfigSpec.BooleanValue GREETING;
+
+    static {
+        BUILDER.push("calendar");
+        HEMISPHERE = BUILDER.comment("Which half of the world you live in. AUTO works it out from your time zone.")
+            .translation("trueseasons.configuration.hemisphere").defineEnum("hemisphere", Hemisphere.AUTO);
+        ASTRONOMICAL = flag("astronomicalSeasons", false, "Start seasons on the equinoxes and solstices (around the 20th) instead of the 1st of the month.");
+        BUILDER.pop().push("trees");
+        SEASONAL_COLORS = flag("seasonalColors", true, "Tint grass and leaves to match the season.");
+        BARE_BRANCHES = flag("bareBranches", true, "Replace the leaves of deciduous trees with 3D branches in late autumn and winter.");
+        PLACED_LEAVES = flag("placedLeavesFall", false, "Also bare leaf blocks placed by players. When off, hedges keep russet winter leaves.");
+        EVERGREENS = BUILDER.comment("Leaf blocks that never drop their leaves. Entries match a full id, or any part of the block name.")
+            .translation("trueseasons.configuration.evergreens")
+            .defineListAllowEmpty("evergreens", List.of("spruce", "jungle", "mangrove", "acacia", "azalea", "pine", "fir", "cedar", "redwood",
+                "cypress", "palm", "eucalyptus", "holly", "yew", "juniper", "hemlock", "olive", "mahogany"), () -> "", o -> o instanceof String);
+        BUILDER.pop().push("ground");
+        SNOW_COVER = flag("snowCover", true, "Dust the landscape with a visual layer of snow in winter, with icicles under ledges.");
+        GROUND_DETAILS = flag("groundDetails", true, "Scatter fallen leaves in autumn and tiny meadow flowers in spring and summer.");
+        BUILDER.pop().push("air");
+        SEASONAL_WEATHER = flag("seasonalWeather", true, "Let rain fall as snow in winter and vary its strength through the year.");
+        ATMOSPHERE = flag("atmosphere", true, "Shift sky, light and fog colours, with autumn mist and winter blizzards.");
+        SKY_EVENTS = flag("skyEvents", true, "Rainbows after rain, winter auroras and summer heat lightning.");
+        PARTICLES = BUILDER.comment("Amount of falling leaves, petals, snowflakes, fireflies and so on.")
+            .translation("trueseasons.configuration.particles").defineInRange("particles", 1.0, 0.0, 3.0);
+        FROST_OVERLAY = flag("frostOverlay", true, "Let frost creep in at the edges of the screen during a blizzard.");
+        BUILDER.pop().push("sound");
+        AMBIENCE_VOLUME = BUILDER.comment("Volume of birdsong, insects and wind.")
+            .translation("trueseasons.configuration.ambienceVolume").defineInRange("ambienceVolume", 0.7, 0.0, 1.0);
+        FOOTSTEPS = flag("seasonalFootsteps", true, "Crunch through snow and rustle through fallen leaves.");
+        MUSIC = flag("seasonalMusic", true, "Sometimes pick background music that suits the season.");
+        BUILDER.pop().push("interface");
+        GREETING = flag("greeting", true, "Show the current season when you join a world.");
+        BUILDER.pop();
+    }
+
+    static final ModConfigSpec SPEC = BUILDER.build();
+
+    private Config() {
+    }
+
+    private static ModConfigSpec.BooleanValue flag(String name, boolean value, String comment) {
+        return BUILDER.comment(comment).translation("trueseasons.configuration." + name).define(name, value);
+    }
+}
