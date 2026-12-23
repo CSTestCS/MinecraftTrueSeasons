@@ -1,0 +1,48 @@
+server gamerule advance_time false
+server weather clear
+server gamemode spectator @a
+hide
+server time set 5000
+client trueseasons date 1 15
+biome minecraft:plains 0
+server execute as @a at @s run tp @s ~ 150 ~ 0 12
+wait 60
+server execute as @a at @s run fill ~-45 138 ~6 ~45 139 ~26 minecraft:grass_block
+server execute as @a at @s run place feature minecraft:oak ~-30 140 ~16
+server execute as @a at @s run place feature minecraft:birch ~-20 140 ~16
+server execute as @a at @s run place feature minecraft:dark_oak ~-9 140 ~16
+server execute as @a at @s run place feature minecraft:cherry ~4 140 ~18
+server execute as @a at @s run place feature minecraft:pale_oak ~17 140 ~16
+server execute as @a at @s run place feature minecraft:red_poplar ~29 140 ~16
+wait 40
+server execute as @a at @s run tp @s ~-18 146 ~-2 0 5
+wait 40
+chunks
+wait 20
+shot k_a
+branches
+server execute as @a at @s run tp @s ~36 146 ~ 0 5
+wait 40
+chunks
+wait 20
+shot k_b
+branches
+server execute as @a at @s run tp @s ~-46 145 ~9 0 0
+wait 60
+shot k_close
+biome minecraft:dark_forest 14
+server execute as @a at @s run tp @s ~ ~ ~ 45 30
+wait 40
+chunks
+wait 40
+server execute as @a at @s run tp @s ~ ~ ~
+shot k_dark
+branches
+biome minecraft:forest 6
+server execute as @a at @s run tp @s ~ ~ ~ 45 5
+wait 40
+chunks
+wait 40
+shot k_forest
+branches
+quit

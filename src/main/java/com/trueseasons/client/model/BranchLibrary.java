@@ -20,6 +20,9 @@ import org.joml.Vector3f;
  * shared with the next block towards the trunk, where that block's own limb picks it up. Both sides derive the meeting
  * point from the same hash, so limbs join up across blocks without either knowing about the other.
  *
+ * <p>Nothing leaves the block it belongs to, so a bare tree keeps the outline it had in leaf, and every block has twigs
+ * reaching into all parts of it, so no block of the crown looks empty.
+ *
  * <p>Minecraft stores each distinct quad once per chunk section, so joints and meeting points come from a small set of
  * variants. That keeps the shapes irregular to the eye while nearly all of the geometry is shared.
  */
@@ -27,6 +30,8 @@ final class BranchLibrary {
     private static final int JOINTS = 6;
     private static final int CROSSINGS = 3;
     private static final int TWIGS = 10;
+    /** Room left between twig tips and the sides of the block, for the thickness of the twig and its buds. */
+    private static final float MARGIN = 0.08F;
     private static final int SNOW_COLOR = 0xFFF6FAFF;
 
     private final TextureAtlasSprite barkSprite;
@@ -61,26 +66,25 @@ final class BranchLibrary {
         });
     }
 
-    /** Fine growth around a joint. Outer blocks get more of it than those close to the trunk. */
+    /** Fine growth filling the block around a joint. The ends of limbs get the most of it. */
     BlockStateModelPart twigs(BlockPos pos, int own, boolean tip, boolean snowy, boolean budding) {
         int joint = joint(pos);
         int variant = Noise.hash(pos, 43) >>> 8;
         int shape = variant % TWIGS;
-        int count = tip ? 3 + (variant >>> 12) % 2 : own > 2 ? 2 : 1;
-        int key = ((joint * TWIGS + shape) * 5 + count) * 8 + own;
+        int count = tip ? 4 + (variant >>> 12) % 2 : 3;
+        int key = ((joint * TWIGS + shape) * 6 + count) * 8 + own;
         return twigs.computeIfAbsent(key * 4 + (snowy ? 2 : 0) + (budding ? 1 : 0), k -> {
             QuadCollection.Builder quads = new QuadCollection.Builder();
             RandomSource random = RandomSource.create(shape * 7919L + joint * 104729L);
             float spin = random.nextFloat() * Mth.TWO_PI;
             for (int i = 0; i < count; i++) {
-                // Spread around the joint by the golden angle, reaching up and out for light.
-                float angle = spin + i * 2.4F + random.nextFloat() * 0.5F;
-                float rise = 0.15F + random.nextFloat() * 0.75F;
-                float reach = 0.34F + random.nextFloat() * 0.24F;
+                // Evenly around the joint. Most reach up for light, every other one fills the lower half of the block.
+                float angle = spin + (i + random.nextFloat() * 0.35F) * Mth.TWO_PI / count;
+                float rise = i % 2 == 0 ? 0.7F + random.nextFloat() * 0.9F : -1.2F + random.nextFloat() * 0.8F;
                 Vector3f start = jointPosition(joint);
-                Vector3f middle = new Vector3f((float) Math.cos(angle), rise, (float) Math.sin(angle)).normalize(reach).add(start);
+                Vector3f middle = grow(start, angle, rise, 0.45F + random.nextFloat() * 0.2F);
                 float bend = angle + (random.nextFloat() - 0.5F) * 1.5F;
-                Vector3f end = new Vector3f((float) Math.cos(bend), rise + 0.45F, (float) Math.sin(bend)).normalize(reach * 0.75F).add(middle);
+                Vector3f end = grow(middle, bend, rise + 0.3F, 0.75F + random.nextFloat() * 0.25F);
                 float thick = Math.min(radius(own) * 0.75F, 0.034F);
                 prism(quads, start, middle, thick, thick * 0.75F, i * 5, snowy);
                 prism(quads, middle, end, thick * 0.75F, thick * 0.4F, i * 5 + 2, false);
@@ -93,6 +97,19 @@ final class BranchLibrary {
             }
             return Quads.part(quads, barkSprite);
         });
+    }
+
+    /** A point in the given direction, at some share of the way to the side of the block. */
+    private static Vector3f grow(Vector3f from, float angle, float rise, float share) {
+        Vector3f way = new Vector3f((float) Math.cos(angle), rise, (float) Math.sin(angle)).normalize();
+        float room = 0.62F;
+        for (int axis = 0; axis < 3; axis++) {
+            float step = way.get(axis);
+            if (Math.abs(step) > 1.0E-4F) {
+                room = Math.min(room, ((step > 0 ? 1 - MARGIN : MARGIN) - from.get(axis)) / step);
+            }
+        }
+        return way.mul(room * share).add(from);
     }
 
     private static float radius(float distance) {
@@ -176,6 +193,10 @@ final class BranchLibrary {
     /** Orders the corners so that the quad faces along {@code normal}. {@code a-b} is the short edge. */
     private static BakedQuad outward(BakedQuad.MaterialInfo material, int color, Vector3f normal, Vector3f a, Vector3f b, Vector3f c, Vector3f d,
         float u, float v, float width, float run) {
+        // Cuts limbs off flush with the side of the block, where the next block carries on.
+        for (Vector3f corner : new Vector3f[] {a, b, c, d}) {
+            corner.set(Math.clamp(corner.x, 0F, 1F), Math.clamp(corner.y, 0F, 1F), Math.clamp(corner.z, 0F, 1F));
+        }
         Direction shade = Direction.getApproximateNearest(normal.x, normal.y, normal.z);
         Vector3f facing = new Vector3f(b).sub(a).cross(new Vector3f(d).sub(a));
         return facing.dot(normal) > 0

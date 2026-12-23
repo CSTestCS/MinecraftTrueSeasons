@@ -1,17 +1,26 @@
 package com.trueseasons.visualtest;
 
 import com.mojang.logging.LogUtils;
+import com.trueseasons.client.LeafKind;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
@@ -22,6 +31,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.ClientCommandHandler;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import org.joml.Vector3fc;
 import org.slf4j.Logger;
 
 /**
@@ -34,6 +44,7 @@ import org.slf4j.Logger;
  * chunks              wait until everything in view has been drawn
  * shot NAME           save screenshots/NAME.png
  * hide                hide the HUD
+ * branches            measure every bare leaf block within 48 blocks: nothing may stick out of it, and none may be empty
  * quit
  * </pre>
  */
@@ -108,8 +119,48 @@ public final class VisualTest {
                 wait = 4;
             }
             case "hide" -> minecraft.gui.hud.toggle();
+            case "branches" -> measureBranches(minecraft);
             case "quit" -> minecraft.stop();
             default -> LOGGER.error("[visualtest] unknown instruction {}", line);
         }
+    }
+
+    private static void measureBranches(Minecraft minecraft) {
+        var level = minecraft.level;
+        var models = minecraft.getModelManager().getBlockStateModelSet();
+        int bare = 0;
+        int empty = 0;
+        int outside = 0;
+        long quads = 0;
+        Map<String, Integer> kinds = new TreeMap<>();
+        int[] corners = new int[9];
+        BlockPos center = minecraft.player.blockPosition();
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-48, -48, -48), center.offset(48, 48, 48))) {
+            var state = level.getBlockState(pos);
+            if (!LeafKind.isBare(level, pos, state)) {
+                continue;
+            }
+            bare++;
+            kinds.merge(state.getBlock().toString(), 1, Integer::sum);
+            List<BlockStateModelPart> parts = new ArrayList<>();
+            models.get(state).collectParts(level, pos.immutable(), state, RandomSource.create(state.getSeed(pos)), parts);
+            boolean leaves = false;
+            int reached = 0;
+            for (BlockStateModelPart part : parts) {
+                for (BakedQuad quad : part.getQuads(null)) {
+                    quads++;
+                    for (Vector3fc v : List.of(quad.position0(), quad.position1(), quad.position2(), quad.position3())) {
+                        leaves |= Math.min(v.x(), Math.min(v.y(), v.z())) < -1.0E-5F || Math.max(v.x(), Math.max(v.y(), v.z())) > 1 + 1.0E-5F;
+                        // Which eighths of the block have any wood in them?
+                        reached |= 1 << ((v.x() > 0.5F ? 1 : 0) + (v.y() > 0.5F ? 2 : 0) + (v.z() > 0.5F ? 4 : 0));
+                    }
+                }
+            }
+            outside += leaves ? 1 : 0;
+            empty += reached == 0 ? 1 : 0;
+            corners[Integer.bitCount(reached)]++;
+        }
+        LOGGER.info("[visualtest] BRANCHES {}: {} bare blocks, {} empty, {} sticking out, {} quads each; blocks by eighths filled {}; {}",
+            bare > 0 && empty == 0 && outside == 0 ? "PASS" : "FAIL", bare, empty, outside, quads / Math.max(1, bare), Arrays.toString(corners), kinds);
     }
 }
