@@ -1,0 +1,22 @@
+server gamerule advance_time false
+server gamerule advance_weather false
+server gamerule send_command_feedback false
+server gamemode spectator @a
+hide
+snow DUSTING
+client trueseasons date 1 15
+minutes 0.1 100 100
+server weather rain
+wait 200
+server weather clear
+wait 130
+depth
+rejoin
+depth
+snow LAYER
+biome minecraft:forest 6
+server execute as @a at @s run tp @s ~ ~-5 ~ 45 25
+wait 40
+chunks
+shot u_layer
+quit

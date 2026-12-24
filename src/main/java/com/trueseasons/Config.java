@@ -30,6 +30,11 @@ public final class Config {
     // ground
     public static final ModConfigSpec.BooleanValue SNOW_COVER;
     public static final ModConfigSpec.EnumValue<SnowStyle> SNOW_STYLE;
+    public static final ModConfigSpec.BooleanValue SNOW_ACCUMULATION;
+    public static final ModConfigSpec.DoubleValue SNOW_BUILD_MINUTES;
+    public static final ModConfigSpec.DoubleValue SNOW_FADE_DELAY;
+    public static final ModConfigSpec.DoubleValue SNOW_FADE_MINUTES;
+    public static final ModConfigSpec.DoubleValue SNOW_REMNANT;
     public static final ModConfigSpec.BooleanValue GROUND_DETAILS;
     // air
     public static final ModConfigSpec.BooleanValue SEASONAL_WEATHER;
@@ -61,6 +66,11 @@ public final class Config {
         SNOW_COVER = flag("snowCover", true, "Cover the landscape with visual snow in winter, with icicles under ledges.");
         SNOW_STYLE = BUILDER.comment("How snow on the ground looks. DUSTING is flat and see-through, so you can still tell blocks apart. LAYER is thick and opaque.")
             .translation("trueseasons.configuration.snowStyle").defineEnum("snowStyle", SnowStyle.DUSTING);
+        SNOW_ACCUMULATION = flag("snowAccumulation", true, "Let the DUSTING style build up while it rains or snows, and fade again in dry weather.");
+        SNOW_BUILD_MINUTES = number("snowBuildUpMinutes", 8, 0.1, 600, "Minutes of rain or snowfall it takes to go from bare ground to full snow.");
+        SNOW_FADE_DELAY = number("snowFadeDelayMinutes", 5, 0, 600, "Minutes of dry weather before snow starts to fade.");
+        SNOW_FADE_MINUTES = number("snowFadeMinutes", 40, 0.1, 6000, "Minutes it then takes to go from full snow to bare ground.");
+        SNOW_REMNANT = number("snowRemnant", 0.12, 0, 1, "Snow that never fades in winter, as a share of full snow. 0 lets it disappear completely.");
         GROUND_DETAILS = flag("groundDetails", true, "Scatter fallen leaves in autumn and tiny meadow flowers in spring and summer.");
         BUILDER.pop().push("air");
         SEASONAL_WEATHER = flag("seasonalWeather", true, "Let rain fall as snow in winter and vary its strength through the year.");
@@ -82,6 +92,10 @@ public final class Config {
     static final ModConfigSpec SPEC = BUILDER.build();
 
     private Config() {
+    }
+
+    private static ModConfigSpec.DoubleValue number(String name, double value, double min, double max, String comment) {
+        return BUILDER.comment(comment).translation("trueseasons.configuration." + name).defineInRange(name, value, min, max);
     }
 
     private static ModConfigSpec.BooleanValue flag(String name, boolean value, String comment) {

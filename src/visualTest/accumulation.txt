@@ -1,0 +1,91 @@
+# Snow building up and fading again on blocks of every shape, then over real terrain.
+server gamerule advance_time false
+server gamerule advance_weather false
+server gamerule send_command_feedback false
+server weather clear
+server gamemode spectator @a
+hide
+snow DUSTING
+minutes 0.1 0 0.1
+server time set 5000
+client trueseasons date 1 15
+biome minecraft:plains 0
+server execute as @a at @s run tp @s ~ 150 ~ 0 40
+wait 60
+server execute as @a at @s run fill ~4 143 ~3 ~5 143 ~4 minecraft:grass_block
+server execute as @a at @s run setblock ~5 144 ~3 minecraft:grass_block
+server execute as @a at @s run fill ~2 143 ~3 ~3 143 ~4 minecraft:stone
+server execute as @a at @s run setblock ~3 144 ~3 minecraft:stone
+server execute as @a at @s run fill ~0 143 ~3 ~1 143 ~4 minecraft:grass_block
+server execute as @a at @s run setblock ~1 144 ~3 minecraft:stone_stairs[facing=south]
+server execute as @a at @s run fill ~-2 143 ~3 ~-1 143 ~4 minecraft:stone
+server execute as @a at @s run setblock ~-1 144 ~3 minecraft:oak_slab
+server execute as @a at @s run fill ~-4 143 ~3 ~-3 143 ~4 minecraft:grass_block
+server execute as @a at @s run setblock ~-3 144 ~3 minecraft:cobblestone_wall
+server execute as @a at @s run fill ~-6 143 ~3 ~-5 143 ~4 minecraft:stone
+server execute as @a at @s run setblock ~-5 144 ~3 minecraft:oak_fence
+server execute as @a at @s run fill ~4 144 ~5 ~5 144 ~6 minecraft:stone
+server execute as @a at @s run setblock ~5 145 ~5 minecraft:farmland
+server execute as @a at @s run fill ~2 144 ~5 ~3 144 ~6 minecraft:grass_block
+server execute as @a at @s run setblock ~3 145 ~5 minecraft:dirt_path
+server execute as @a at @s run fill ~0 144 ~5 ~1 144 ~6 minecraft:stone
+server execute as @a at @s run setblock ~1 145 ~5 minecraft:anvil
+server execute as @a at @s run fill ~-2 144 ~5 ~-1 144 ~6 minecraft:grass_block
+server execute as @a at @s run setblock ~-1 145 ~5 minecraft:hopper
+server execute as @a at @s run fill ~-4 144 ~5 ~-3 144 ~6 minecraft:stone
+server execute as @a at @s run setblock ~-3 145 ~5 minecraft:cauldron
+server execute as @a at @s run fill ~-6 144 ~5 ~-5 144 ~6 minecraft:grass_block
+server execute as @a at @s run setblock ~-5 145 ~5 minecraft:composter
+server execute as @a at @s run fill ~4 145 ~7 ~5 145 ~8 minecraft:grass_block
+server execute as @a at @s run setblock ~5 146 ~7 minecraft:oak_stairs[facing=east]
+server execute as @a at @s run fill ~2 145 ~7 ~3 145 ~8 minecraft:stone
+server execute as @a at @s run setblock ~3 146 ~7 minecraft:rail
+server execute as @a at @s run fill ~0 145 ~7 ~1 145 ~8 minecraft:grass_block
+server execute as @a at @s run setblock ~1 146 ~7 minecraft:stone_pressure_plate
+server execute as @a at @s run fill ~-2 145 ~7 ~-1 145 ~8 minecraft:stone
+server execute as @a at @s run setblock ~-1 146 ~7 minecraft:white_carpet
+server execute as @a at @s run fill ~-4 145 ~7 ~-3 145 ~8 minecraft:grass_block
+server execute as @a at @s run setblock ~-3 146 ~7 minecraft:lectern
+server execute as @a at @s run fill ~-6 145 ~7 ~-5 145 ~8 minecraft:stone
+server execute as @a at @s run setblock ~-5 146 ~7 minecraft:enchanting_table
+server execute as @a at @s run fill ~4 146 ~9 ~5 146 ~10 minecraft:stone
+server execute as @a at @s run setblock ~5 147 ~9 minecraft:spruce_leaves
+server execute as @a at @s run fill ~2 146 ~9 ~3 146 ~10 minecraft:grass_block
+server execute as @a at @s run setblock ~3 147 ~9 minecraft:glass
+server execute as @a at @s run fill ~0 146 ~9 ~1 146 ~10 minecraft:stone
+server execute as @a at @s run setblock ~1 147 ~9 minecraft:iron_bars
+server execute as @a at @s run fill ~-2 146 ~9 ~-1 146 ~10 minecraft:grass_block
+server execute as @a at @s run setblock ~-1 147 ~9 minecraft:oak_trapdoor
+server execute as @a at @s run fill ~-4 146 ~9 ~-3 146 ~10 minecraft:stone
+server execute as @a at @s run setblock ~-3 147 ~9 minecraft:chest
+server execute as @a at @s run fill ~-6 146 ~9 ~-5 146 ~10 minecraft:grass_block
+server execute as @a at @s run setblock ~-5 147 ~9 minecraft:bell
+server execute as @a at @s run tp @s ~0.5 147.5 ~-0.5 0 32
+wait 300
+chunks
+depth
+shot t_shapes_faded
+minutes 0.1 100 100
+server weather rain
+wait 500
+chunks
+depth
+shot t_shapes_full
+server execute as @a at @s run tp @s ~1.5 145.3 ~1.8 15 22
+wait 20
+shot t_close
+server weather clear
+biome minecraft:forest 6
+server execute as @a at @s run tp @s ~ ~-5 ~ 45 25
+wait 150
+chunks
+wait 40
+shot t_forest_full
+minutes 0.1 0 0.1
+wait 170
+minutes 0.1 0 1000
+wait 250
+chunks
+depth
+shot t_forest_faded
+quit

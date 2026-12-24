@@ -1,5 +1,7 @@
 package com.trueseasons.client.world;
 
+import com.mojang.blaze3d.platform.Transparency;
+import com.trueseasons.client.LeafKind;
 import com.trueseasons.client.model.Quads;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,30 +15,49 @@ import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.client.resources.model.geometry.QuadCollection;
+import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A flat, see-through layer of snow. It copies the top faces the block is really drawn with, rotation and all, so that the
- * masks from {@link SnowMasks} line up with the texture underneath.
+ * A see-through layer of snow, cut to the shape of whatever it lies on. It copies the faces the block is really drawn with,
+ * so it fits stairs, fences and anvils as well as full blocks, and the masks from {@link SnowMasks} line up with the
+ * texture underneath. Every upper face gets snow, and the sides below it get a fringe that thins out downwards.
  */
 public final class SnowDusting {
+    static final int OPACITY_STEPS = 16;
     private static final float LIFT = 0.004F;
+    private static final float PIXEL = 1 / 16F;
+    private static final int FRINGE = 5;
     /** Some mods build new faces for every block; do not collect those forever. */
-    private static final int CACHE_LIMIT = 16384;
+    private static final int CACHE_LIMIT = 32768;
+    private static final BlockStateModelPart NOTHING = Quads.NOTHING;
 
-    private record Key(BakedQuad top, int level) {
+    /** Compares faces by identity: they belong to models that stay loaded, and comparing their contents is slow. */
+    private record Key(BakedQuad face, int look) {
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Key key && key.face == face && key.look == look;
+        }
+
+        @Override
+        public int hashCode() {
+            return System.identityHashCode(face) * 31 + look;
+        }
     }
 
     private final Map<BlockState, BlockStateModel> models;
     private final Function<Identifier, @Nullable TextureAtlasSprite> sprites;
     private final @Nullable TextureAtlasSprite plain;
-    private final Map<Key, BlockStateModel> cache = new ConcurrentHashMap<>();
+    private final Map<Key, BlockStateModelPart> cache = new ConcurrentHashMap<>();
 
     /** @param sprites returns null for sprites that do not exist */
     public SnowDusting(Map<BlockState, BlockStateModel> models, Function<Identifier, @Nullable TextureAtlasSprite> sprites) {
@@ -45,69 +66,251 @@ public final class SnowDusting {
         this.plain = sprites.apply(SnowMasks.maskOf(Identifier.withDefaultNamespace("block/white_concrete")));
     }
 
-    /** Models to be drawn standing on the block. */
-    List<BlockStateModel> on(BlockAndTintGetter level, BlockPos pos, BlockState state, int amount) {
+    /**
+     * @param amount which level of the masks to use
+     * @param opacity in steps, up to {@link #OPACITY_STEPS}
+     * @return a model to be drawn in the same place as the block, or null if there is nothing for snow to lie on
+     */
+    @Nullable BlockStateModel on(BlockAndTintGetter level, BlockPos pos, BlockState state, int amount, int opacity) {
         BlockStateModel model = models.get(state);
-        if (model == null || plain == null) {
-            return List.of();
+        if (model == null) {
+            return null;
         }
         List<BlockStateModelPart> parts = new ArrayList<>();
         // The same seed as the block itself, for blocks that are turned at random.
         model.collectParts(level, pos, state, RandomSource.createThreadLocalInstance(state.getSeed(pos)), parts);
-        List<BlockStateModel> result = new ArrayList<>(1);
-        List<Vector3fc> done = new ArrayList<>(1);
+        List<BakedQuad> tops = new ArrayList<>();
         for (BlockStateModelPart part : parts) {
-            collect(part.getQuads(Direction.UP), amount, done, result);
-            collect(part.getQuads(null), amount, done, result);
+            for (Direction side : Direction.values()) {
+                findTops(part.getQuads(side), tops);
+            }
+            findTops(part.getQuads(null), tops);
         }
-        return result;
+        if (tops.isEmpty()) {
+            return null;
+        }
+        if (cache.size() > CACHE_LIMIT) {
+            cache.clear();
+        }
+        int look = amount * (OPACITY_STEPS + 1) + opacity;
+        List<BlockStateModelPart> snow = new ArrayList<>();
+        for (BakedQuad top : tops) {
+            add(snow, cache.computeIfAbsent(new Key(top, look), key -> cover(key.face, amount, opacity)));
+        }
+        List<BakedQuad> sides = new ArrayList<>();
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            BlockPos beside = pos.relative(side);
+            BlockState neighbor = level.getBlockState(beside);
+            boolean insideCrown = LeafKind.of(state) != null && LeafKind.of(neighbor) != null && !LeafKind.isBare(level, beside, neighbor);
+            if (!insideCrown && Block.shouldRenderFace(level, pos, state, neighbor, side)) {
+                for (BlockStateModelPart part : parts) {
+                    findSides(part.getQuads(side), tops, sides);
+                }
+            }
+        }
+        for (BlockStateModelPart part : parts) {
+            findSides(part.getQuads(null), tops, sides);
+        }
+        for (BakedQuad side : sides) {
+            add(snow, cache.computeIfAbsent(new Key(side, look), key -> fringe(key.face, amount, opacity)));
+        }
+        return snow.isEmpty() ? null : new Pile(snow);
     }
 
-    private void collect(List<BakedQuad> quads, int amount, List<Vector3fc> done, List<BlockStateModel> result) {
+    private static void add(List<BlockStateModelPart> snow, BlockStateModelPart part) {
+        if (part != NOTHING) {
+            snow.add(part);
+        }
+    }
+
+    private static void findTops(List<BakedQuad> quads, List<BakedQuad> found) {
         for (BakedQuad quad : quads) {
-            // Several faces in the same place are layers of one surface and need snow only once.
-            if (quad.direction() == Direction.UP && isTop(quad) && !done.contains(quad.position0())) {
-                done.add(quad.position0());
-                if (cache.size() > CACHE_LIMIT) {
-                    cache.clear();
-                }
-                result.add(cache.computeIfAbsent(new Key(quad, amount), this::dust));
+            if (normal(quad).y > 0.7F && !hasTwin(quad, found)) {
+                found.add(quad);
             }
         }
     }
 
-    private static boolean isTop(BakedQuad quad) {
-        for (int i = 0; i < BakedQuad.VERTEX_COUNT; i++) {
-            if (Math.abs(quad.position(i).y() - 1) > 0.01F) {
+    /** Upright faces whose upper edge meets a face with snow on it. */
+    private static void findSides(List<BakedQuad> quads, List<BakedQuad> tops, List<BakedQuad> found) {
+        for (BakedQuad quad : quads) {
+            if (Math.abs(normal(quad).y) < 0.01F && isUprightRectangle(quad) && meets(quad, tops) && !hasTwin(quad, found)) {
+                found.add(quad);
+            }
+        }
+    }
+
+    /** Several faces in the same place are layers of one surface and need snow only once. */
+    private static boolean hasTwin(BakedQuad quad, List<BakedQuad> others) {
+        for (BakedQuad other : others) {
+            boolean same = true;
+            for (int i = 0; i < 4 && same; i++) {
+                boolean matched = false;
+                for (int j = 0; j < 4; j++) {
+                    matched |= quad.position(i).distanceSquared(other.position(j)) < 1.0E-5F;
+                }
+                same = matched;
+            }
+            if (same) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean meets(BakedQuad side, List<BakedQuad> tops) {
+        float y = highest(side);
+        float x = (side.position0().x() + side.position2().x()) / 2;
+        float z = (side.position0().z() + side.position2().z()) / 2;
+        for (BakedQuad top : tops) {
+            float minX = 2;
+            float maxX = -2;
+            float minZ = 2;
+            float maxZ = -2;
+            for (int i = 0; i < 4; i++) {
+                Vector3fc corner = top.position(i);
+                minX = Math.min(minX, corner.x());
+                maxX = Math.max(maxX, corner.x());
+                minZ = Math.min(minZ, corner.z());
+                maxZ = Math.max(maxZ, corner.z());
+            }
+            if (Math.abs(highest(top) - y) < 0.01F && x > minX - 0.01F && x < maxX + 0.01F && z > minZ - 0.01F && z < maxZ + 0.01F) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static float highest(BakedQuad quad) {
+        return Math.max(Math.max(quad.position0().y(), quad.position1().y()), Math.max(quad.position2().y(), quad.position3().y()));
+    }
+
+    private static Vector3f normal(BakedQuad quad) {
+        Vector3f across = new Vector3f(quad.position2()).sub(quad.position0());
+        return across.cross(new Vector3f(quad.position3()).sub(quad.position1())).normalize();
+    }
+
+    /** Two corners straight above the other two. */
+    private static boolean isUprightRectangle(BakedQuad quad) {
+        for (int i = 0; i < 4; i++) {
+            Vector3fc corner = quad.position(i);
+            Vector3fc below = quad.position(partner(quad, i));
+            if (Math.abs(corner.x() - below.x()) > 1.0E-3F || Math.abs(corner.z() - below.z()) > 1.0E-3F || Math.abs(corner.y() - below.y()) < 1.0E-3F
+                || Math.abs(corner.y() - quad.position(partner(quad, i) ^ 2).y()) > 1.0E-3F) {
                 return false;
             }
         }
         return true;
     }
 
-    private BlockStateModel dust(Key key) {
-        BakedQuad top = key.top;
-        TextureAtlasSprite under = top.materialInfo().sprite();
+    /** The corner at the other end of the same upright edge. */
+    private static int partner(BakedQuad quad, int corner) {
+        int next = corner + 1 & 3;
+        int previous = corner + 3 & 3;
+        Vector3fc at = quad.position(corner);
+        return Math.abs(quad.position(next).y() - at.y()) > Math.abs(quad.position(previous).y() - at.y()) ? next : previous;
+    }
+
+    /** @return null if snow would hang in the air, because the texture is mostly holes */
+    private @Nullable TextureAtlasSprite maskFor(TextureAtlasSprite under) {
         TextureAtlasSprite mask = sprites.apply(SnowMasks.maskOf(under.contents().name()));
+        return mask != null ? mask : under.transparency() == Transparency.NONE ? plain : null;
+    }
+
+    private BlockStateModelPart cover(BakedQuad top, int amount, int opacity) {
+        TextureAtlasSprite mask = maskFor(top.materialInfo().sprite());
         if (mask == null) {
-            mask = plain;
+            return NOTHING;
         }
-        Vector3fc[] at = new Vector3fc[4];
+        Vector3f[] at = new Vector3f[4];
         float[] u = new float[4];
         float[] v = new float[4];
         for (int i = 0; i < 4; i++) {
-            Vector3fc corner = top.position(i);
-            at[i] = Quads.v(corner.x(), LIFT, corner.z());
-            u[i] = share(UVPair.unpackU(top.packedUV(i)), under.getU0(), under.getU1()) * 16;
-            v[i] = (share(UVPair.unpackV(top.packedUV(i)), under.getV0(), under.getV1()) + key.level) / SnowMasks.LEVELS * 16;
+            at[i] = new Vector3f(top.position(i)).add(0, LIFT, 0);
+            u[i] = u(top, i);
+            v[i] = v(top, i);
         }
         QuadCollection.Builder quads = new QuadCollection.Builder();
-        quads.addUnculledFace(Quads.quad(Quads.material(mask, -1, true), -1, Direction.UP, at[0], at[1], at[2], at[3],
-            u[0], v[0], u[1], v[1], u[2], v[2], u[3], v[3]));
-        return Decorations.model(quads, mask);
+        quads.addUnculledFace(snow(mask, Direction.UP, at, u, v, amount, opacity));
+        return Quads.part(quads, mask);
+    }
+
+    /** One strip per pixel downwards, each with less snow than the one above. The dark pixels make the ragged edge. */
+    private BlockStateModelPart fringe(BakedQuad side, int amount, int opacity) {
+        TextureAtlasSprite mask = maskFor(side.materialInfo().sprite());
+        if (mask == null) {
+            return NOTHING;
+        }
+        Vector3f lift = normal(side).mul(LIFT);
+        Direction facing = Direction.getApproximateNearest(lift.x, 0, lift.z);
+        QuadCollection.Builder quads = new QuadCollection.Builder();
+        float top = highest(side);
+        for (int row = 0; row < FRINGE; row++) {
+            int thinner = Math.min(SnowMasks.LEVELS - 1, (int) Math.floor(amount + 1 - row * 1.5F));
+            Vector3f[] at = new Vector3f[4];
+            float[] u = new float[4];
+            float[] v = new float[4];
+            boolean fits = thinner >= 0;
+            for (int i = 0; i < 4 && fits; i++) {
+                int other = partner(side, i);
+                boolean upper = side.position(i).y() > side.position(other).y();
+                int from = upper ? i : other;
+                int to = upper ? other : i;
+                float height = top - side.position(to).y();
+                float share = Math.min(1, (row + (upper ? 0 : 1)) * PIXEL / height);
+                fits = row * PIXEL < height - 1.0E-3F;
+                at[i] = new Vector3f(side.position(from)).lerp(side.position(to), share).add(lift);
+                u[i] = u(side, from) + (u(side, to) - u(side, from)) * share;
+                v[i] = v(side, from) + (v(side, to) - v(side, from)) * share;
+            }
+            if (!fits) {
+                break;
+            }
+            quads.addUnculledFace(snow(mask, facing, at, u, v, thinner, opacity));
+        }
+        return Quads.part(quads, mask);
+    }
+
+    /** @param u and v within the original texture, from 0 to 1 */
+    private static BakedQuad snow(TextureAtlasSprite mask, Direction facing, Vector3f[] at, float[] u, float[] v, int amount, int opacity) {
+        BakedQuad.MaterialInfo material = BakedQuad.MaterialInfo.of(new Material.Baked(mask, false), Transparency.TRANSLUCENT, -1, null, 0, true);
+        float[] row = new float[4];
+        for (int i = 0; i < 4; i++) {
+            row[i] = (v[i] + amount) / SnowMasks.LEVELS * 16;
+        }
+        return Quads.quad(material, ARGB.white(opacity / (float) OPACITY_STEPS), facing, at[0], at[1], at[2], at[3],
+            u[0] * 16, row[0], u[1] * 16, row[1], u[2] * 16, row[2], u[3] * 16, row[3]);
+    }
+
+    private static float u(BakedQuad quad, int corner) {
+        TextureAtlasSprite sprite = quad.materialInfo().sprite();
+        return share(UVPair.unpackU(quad.packedUV(corner)), sprite.getU0(), sprite.getU1());
+    }
+
+    private static float v(BakedQuad quad, int corner) {
+        TextureAtlasSprite sprite = quad.materialInfo().sprite();
+        return share(UVPair.unpackV(quad.packedUV(corner)), sprite.getV0(), sprite.getV1());
     }
 
     private static float share(float value, float from, float to) {
         return Math.clamp((value - from) / (to - from), 0F, 1F);
+    }
+
+    /** All the snow on one block. */
+    private record Pile(List<BlockStateModelPart> snow) implements BlockStateModel {
+        @Override
+        public void collectParts(RandomSource random, List<BlockStateModelPart> output) {
+            output.addAll(snow);
+        }
+
+        @Override
+        public Material.Baked particleMaterial() {
+            return snow.getFirst().particleMaterial();
+        }
+
+        @Override
+        public int materialFlags() {
+            return BakedQuad.FLAG_TRANSLUCENT;
+        }
     }
 }

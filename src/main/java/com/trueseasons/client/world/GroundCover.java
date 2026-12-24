@@ -64,6 +64,7 @@ public final class GroundCover {
         if (models == null) {
             return;
         }
+        boolean layered = Config.SNOW_STYLE.get() == Config.SnowStyle.LAYER;
         BlockAndTintGetter region = context.getRegion();
         Painter painter = new Painter(context.getBlockRenderer(), region,
             (x, y, z, quad, instance) -> context.getOrCreateChunkBuffer(quad.materialInfo().layer()).addQuad(x, y, z, quad, instance));
@@ -75,16 +76,20 @@ public final class GroundCover {
             }
             above.setWithOffset(pos, Direction.UP);
             BlockState aboveState = region.getBlockState(above);
+            boolean covered = false;
+            if (snow && !layered) {
+                int level = dustingLevel(region, pos, state, aboveState, season);
+                if (level >= 0) {
+                    renderDusting(painter, models, pos, state, level, season);
+                    covered = level > 1;
+                }
+            }
             if (isOpen(aboveState) && isGround(region, pos, state)) {
                 int climate = Climate.sample(region, above);
                 if (Climate.seasonality(climate) > 0) {
-                    boolean covered = snow && isSnowy(region, pos, state, season, climate);
-                    if (covered) {
-                        if (Config.SNOW_STYLE.get() == Config.SnowStyle.LAYER) {
-                            renderSnow(painter, models, pos, season, climate);
-                        } else {
-                            renderDusting(painter, models, pos, state, season, climate);
-                        }
+                    if (snow && layered && isSnowy(region, pos, state, season, climate)) {
+                        covered = true;
+                        renderSnow(painter, models, pos, season, climate);
                     }
                     if (details && !(aboveState.getBlock() instanceof LeafLitterBlock)) {
                         if (!covered && season.litter > 0) {
@@ -124,6 +129,10 @@ public final class GroundCover {
         if (cover > amount * 1.08F) {
             return false;
         }
+        return isExposed(level, pos);
+    }
+
+    private static boolean isExposed(BlockAndTintGetter level, BlockPos pos) {
         BlockPos above = pos.above();
         int sky = level.getBrightness(LightLayer.SKY, above);
         // Bare crowns let snow through; evergreen shade, porches and torchlight keep the ground clear.
@@ -134,7 +143,13 @@ public final class GroundCover {
     public static boolean isSnowCovered(BlockAndTintGetter level, BlockPos pos) {
         SeasonState season = SeasonClock.get();
         BlockState state = level.getBlockState(pos);
-        return Config.SNOW_COVER.get() && season.snow > 0 && !state.isAir() && isOpen(level.getBlockState(pos.above())) && isGround(level, pos, state)
+        if (!Config.SNOW_COVER.get() || season.snow <= 0 || state.isAir()) {
+            return false;
+        }
+        if (Config.SNOW_STYLE.get() == Config.SnowStyle.DUSTING) {
+            return dustingLevel(level, pos, state, level.getBlockState(pos.above()), season) > 0;
+        }
+        return isOpen(level.getBlockState(pos.above())) && isGround(level, pos, state)
             && isSnowy(level, pos, state, season, Climate.sample(level, pos));
     }
 
@@ -163,14 +178,38 @@ public final class GroundCover {
         painter.onTop(pos, models.snow(Climate.snow(season, climate) > 0.7F, openSides));
     }
 
-    /** Heavier and lighter patches, a few blocks across, that thicken as winter goes on. */
-    private static void renderDusting(Painter painter, Decorations models, BlockPos pos, BlockState state, SeasonState season, int climate) {
-        float amount = Climate.snow(season, climate) * 2.1F + (Noise.smooth(pos.getX(), pos.getZ(), 4.5F, 67) - 0.5F) * 3.2F
-            + (Noise.unit(pos, 68) - 0.5F) * 0.9F;
-        int level = Math.clamp((int) amount, 0, SnowMasks.LEVELS - 1);
+    /**
+     * Heavier and lighter patches, a few blocks across, that thicken as snow builds up. Unlike the thick layer this fits any
+     * model, so it only leaves out what glows, is under water, or is snow already.
+     *
+     * @return which level of {@link SnowMasks} to use, or -1 for none
+     */
+    private static int dustingLevel(BlockAndTintGetter level, BlockPos pos, BlockState state, BlockState above, SeasonState season) {
+        if (!above.getFluidState().isEmpty() || !state.getFluidState().isEmpty() || state.is(Blocks.REDSTONE_WIRE)
+            || state.is(Blocks.SNOW) || state.is(Blocks.SNOW_BLOCK) || state.is(Blocks.POWDER_SNOW)
+            || state.getBlock() instanceof VegetationBlock && !state.is(Blocks.LILY_PAD)
+            || above.is(Blocks.SNOW) || above.isFaceSturdy(EmptyBlockGetter.INSTANCE, pos, Direction.DOWN)
+            || LeafKind.of(above) != null && !LeafKind.isBare(level, pos.above(), above)) {
+            return -1;
+        }
+        float amount = snowiness(level, pos, season);
+        if (amount <= 0 || state.getLightEmission(level, pos) > 0 || !isExposed(level, pos) || LeafKind.isBare(level, pos, state)) {
+            return -1;
+        }
+        float depth = amount * 0.95F + (Noise.smooth(pos.getX(), pos.getZ(), 4.5F, 67) - 0.5F) * 0.7F + (Noise.unit(pos, 68) - 0.5F) * 0.14F;
+        return depth < 0 ? -1 : Math.min((int) (depth * SnowMasks.LEVELS), SnowMasks.LEVELS - 1);
+    }
+
+    private static float snowiness(BlockAndTintGetter level, BlockPos pos, SeasonState season) {
+        return Climate.snow(season, Climate.sample(level, pos)) * SnowDepth.get();
+    }
+
+    private static void renderDusting(Painter painter, Decorations models, BlockPos pos, BlockState state, int level, SeasonState season) {
+        int opacity = Math.round((0.2F + 0.45F * snowiness(painter.level, pos, season)) * SnowDusting.OPACITY_STEPS);
         // A copy, because models may hold on to the position they are given.
-        for (BlockStateModel dusting : models.dusting.on(painter.level, pos.immutable(), state, level)) {
-            painter.onTop(pos, dusting);
+        BlockStateModel dusting = models.dusting.on(painter.level, pos.immutable(), state, level, opacity);
+        if (dusting != null) {
+            painter.over(pos, state, dusting);
         }
     }
 
@@ -243,6 +282,12 @@ public final class GroundCover {
     private record Painter(ModelBlockRenderer renderer, BlockAndTintGetter level, BlockQuadOutput output) {
         void onTop(BlockPos pos, BlockStateModel model) {
             draw(pos, pos.above(), model, 1);
+        }
+
+        /** Drawn in the same place as the block, and lit just like it. */
+        void over(BlockPos pos, BlockState state, BlockStateModel model) {
+            renderer.tesselateBlock(output, SectionPos.sectionRelative(pos.getX()), SectionPos.sectionRelative(pos.getY()),
+                SectionPos.sectionRelative(pos.getZ()), level, pos, state, model, 0);
         }
 
         /** @param lightFrom the open block whose light and shade the model should pick up */

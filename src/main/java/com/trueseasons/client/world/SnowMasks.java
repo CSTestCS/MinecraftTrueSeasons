@@ -22,19 +22,18 @@ import org.slf4j.Logger;
 /**
  * Makes a dusting of snow to fit every block texture in the game, including those of resource packs and other mods.
  *
- * <p>Snow is half transparent and settles in the darkest pixels first: the cracks between cobbles, the gaps between
+ * <p>Snow settles in the darkest pixels first: the cracks between cobbles, the gaps between
  * blades of grass. The bright pixels that give a block its look stay clear for longest. Each generated sprite holds
  * {@link #LEVELS} amounts of snow stacked on top of each other, lightest first.
  */
 public record SnowMasks() implements SpriteSource {
     public static final MapCodec<SnowMasks> CODEC = MapCodec.unit(new SnowMasks());
-    static final int LEVELS = 4;
+    static final int LEVELS = 6;
 
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final FileToIdConverter BLOCK_TEXTURES = new FileToIdConverter("textures/block", ".png");
     /** Share of the pixels that are covered at each level. */
-    private static final float[] COVERAGE = {0.18F, 0.36F, 0.54F, 0.72F};
-    private static final int ALPHA = 128;
+    private static final float[] COVERAGE = {0.12F, 0.25F, 0.38F, 0.51F, 0.64F, 0.77F};
     private static final int MAX_SIZE = 32;
 
     /** The mask belonging to a sprite of the block atlas. */
@@ -52,7 +51,7 @@ public record SnowMasks() implements SpriteSource {
         });
     }
 
-    /** @return null for textures that cannot be the top of a block, such as flowers, doors and glass */
+    /** Snow never covers the holes in a texture. @return null if it is hardly more than holes */
     private static @Nullable SpriteContents create(Identifier id, Resource resource) {
         try (InputStream stream = resource.open(); NativeImage texture = NativeImage.read(stream)) {
             // Animations are a strip of square frames; the first one will do.
@@ -62,11 +61,11 @@ public record SnowMasks() implements SpriteSource {
             int solid = 0;
             for (int i = 0; i < brightness.length; i++) {
                 int pixel = texture.getPixel(i % size * frame / size, i / size * frame / size);
-                boolean opaque = ARGB.alpha(pixel) > 200;
+                boolean opaque = ARGB.alpha(pixel) > 60;
                 solid += opaque ? 1 : 0;
                 brightness[i] = opaque ? ARGB.red(pixel) * 0.30F + ARGB.green(pixel) * 0.59F + ARGB.blue(pixel) * 0.11F : -1;
             }
-            if (solid < brightness.length * (id.getPath().contains("leaves") ? 0.3F : 0.95F)) {
+            if (solid < brightness.length * 0.06F) {
                 return null;
             }
             return new SpriteContents(id, new FrameSize(size, size * LEVELS), paint(brightness, size, solid));
@@ -100,7 +99,7 @@ public record SnowMasks() implements SpriteSource {
             float limit = ranked[Math.min(solid - 1, Math.round(solid * COVERAGE[level]))];
             for (int i = 0; i < order.length; i++) {
                 int shade = 238 + (Noise.hash(i % size, 1, i / size, 93) >>> 8) % 18;
-                int color = ARGB.color(order[i] < limit ? ALPHA : 0, shade - 6, shade - 2, Math.min(255, shade + 4));
+                int color = ARGB.color(order[i] < limit ? 255 : 0, shade - 6, shade - 2, Math.min(255, shade + 4));
                 image.setPixel(i % size, level * size + i / size, color);
             }
         }

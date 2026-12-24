@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import com.trueseasons.Config;
 import com.trueseasons.client.ClientEvents;
 import com.trueseasons.client.LeafKind;
+import com.trueseasons.client.world.SnowDepth;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,6 +22,7 @@ import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.GameType;
@@ -33,6 +35,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.ClientCommandHandler;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.minecraft.world.level.storage.LevelResource;
 import org.joml.Vector3fc;
 import org.slf4j.Logger;
 
@@ -47,6 +50,9 @@ import org.slf4j.Logger;
  * shot NAME           save screenshots/NAME.png
  * hide                hide the HUD
  * snow STYLE          switch the snow style setting
+ * minutes BUILD DELAY FADE  how fast snow builds up and fades
+ * depth               log the snow depth
+ * rejoin              leave the world and open it again
  * branches            measure every bare leaf block within 48 blocks: nothing may stick out of it, and none may be empty
  * quit
  * </pre>
@@ -127,6 +133,19 @@ public final class VisualTest {
                 ClientEvents.requestRefresh();
                 wait = 10;
             }
+            case "minutes" -> {
+                String[] args = words[1].split(" ");
+                Config.SNOW_BUILD_MINUTES.set(Double.parseDouble(args[0]));
+                Config.SNOW_FADE_DELAY.set(Double.parseDouble(args[1]));
+                Config.SNOW_FADE_MINUTES.set(Double.parseDouble(args[2]));
+            }
+            case "rejoin" -> {
+                String name = server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getFileName().toString();
+                minecraft.disconnectFromWorld(Component.literal("rejoin"));
+                minecraft.createWorldOpenFlows().openWorld(name, () -> LOGGER.error("[visualtest] could not rejoin"));
+                wait = 60;
+            }
+            case "depth" -> LOGGER.info("[visualtest] DEPTH {} at {}", SnowDepth.get(), minecraft.level.getGameTime());
             case "branches" -> measureBranches(minecraft);
             case "quit" -> minecraft.stop();
             default -> LOGGER.error("[visualtest] unknown instruction {}", line);

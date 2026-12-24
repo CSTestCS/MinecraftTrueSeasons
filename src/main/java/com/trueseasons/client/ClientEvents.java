@@ -11,6 +11,7 @@ import com.trueseasons.client.ui.FrostOverlay;
 import com.trueseasons.client.ui.SeasonCommand;
 import com.trueseasons.client.ui.SeasonToast;
 import com.trueseasons.client.world.GroundCover;
+import com.trueseasons.client.world.SnowDepth;
 import com.trueseasons.season.Climate;
 import com.trueseasons.season.SeasonClock;
 import net.minecraft.client.Minecraft;
@@ -46,7 +47,11 @@ public final class ClientEvents {
 
         IEventBus game = NeoForge.EVENT_BUS;
         game.addListener(ClientTickEvent.Post.class, event -> tick(Minecraft.getInstance()));
-        game.addListener(ClientPlayerNetworkEvent.LoggingIn.class, event -> greet = true);
+        game.addListener(ClientPlayerNetworkEvent.LoggingIn.class, event -> {
+            greet = true;
+            SnowDepth.onJoin();
+        });
+        game.addListener(ClientPlayerNetworkEvent.LoggingOut.class, event -> SnowDepth.onLeave());
         game.addListener(GroundCover::onAddSectionGeometry);
         game.addListener(SkyEvents::onSubmitGeometry);
         game.addListener(Atmosphere::onRenderFog);
@@ -84,5 +89,6 @@ public final class ClientEvents {
         Ambience.tick(minecraft, minecraft.level, minecraft.player);
         Atmosphere.tick(minecraft.level);
         SkyEvents.tick(minecraft.level);
+        SnowDepth.tick(minecraft, minecraft.level);
     }
 }

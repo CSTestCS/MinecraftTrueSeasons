@@ -16,6 +16,8 @@ import org.jspecify.annotations.Nullable;
 
 /** Helpers for building quads directly, without going through model files. Positions are in blocks. */
 public final class Quads {
+    public static final BlockStateModelPart NOTHING = new Part(QuadCollection.EMPTY, new Material.Baked(null, false));
+
     private Quads() {
     }
 
