@@ -34,7 +34,10 @@ public final class Decorations {
     private final BlockStateModel[] icicles = new BlockStateModel[4];
     private final Map<Long, BlockStateModel> litterModels = new ConcurrentHashMap<>();
 
-    private Decorations(Function<Identifier, TextureAtlasSprite> sprites) {
+    final SnowDusting dusting;
+
+    private Decorations(Function<Identifier, TextureAtlasSprite> sprites, SnowDusting dusting) {
+        this.dusting = dusting;
         snowSprite = sprites.apply(Identifier.withDefaultNamespace("block/snow"));
         BakedQuad.MaterialInfo snowMaterial = Quads.material(snowSprite, -1, true);
         for (int i = 0; i < snow.length; i++) {
@@ -69,8 +72,8 @@ public final class Decorations {
         }
     }
 
-    public static void rebuild(Function<Identifier, TextureAtlasSprite> sprites) {
-        instance = new Decorations(sprites);
+    public static void rebuild(Function<Identifier, TextureAtlasSprite> sprites, SnowDusting dusting) {
+        instance = new Decorations(sprites, dusting);
     }
 
     static @Nullable Decorations get() {
@@ -128,7 +131,7 @@ public final class Decorations {
         return model(quads, material.sprite());
     }
 
-    private static BlockStateModel model(QuadCollection.Builder quads, TextureAtlasSprite particle) {
+    static BlockStateModel model(QuadCollection.Builder quads, TextureAtlasSprite particle) {
         return new Single(Quads.part(quads, particle));
     }
 

@@ -10,6 +10,13 @@ public final class Config {
         SOUTHERN
     }
 
+    public enum SnowStyle {
+        /** Half-transparent flecks that leave the block underneath recognisable. */
+        DUSTING,
+        /** An opaque layer with real thickness. */
+        LAYER
+    }
+
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
     // calendar
@@ -22,6 +29,7 @@ public final class Config {
     public static final ModConfigSpec.ConfigValue<List<? extends String>> EVERGREENS;
     // ground
     public static final ModConfigSpec.BooleanValue SNOW_COVER;
+    public static final ModConfigSpec.EnumValue<SnowStyle> SNOW_STYLE;
     public static final ModConfigSpec.BooleanValue GROUND_DETAILS;
     // air
     public static final ModConfigSpec.BooleanValue SEASONAL_WEATHER;
@@ -50,7 +58,9 @@ public final class Config {
             .defineListAllowEmpty("evergreens", List.of("spruce", "jungle", "mangrove", "acacia", "azalea", "pine", "fir", "cedar", "redwood",
                 "cypress", "palm", "eucalyptus", "holly", "yew", "juniper", "hemlock", "olive", "mahogany"), () -> "", o -> o instanceof String);
         BUILDER.pop().push("ground");
-        SNOW_COVER = flag("snowCover", true, "Dust the landscape with a visual layer of snow in winter, with icicles under ledges.");
+        SNOW_COVER = flag("snowCover", true, "Cover the landscape with visual snow in winter, with icicles under ledges.");
+        SNOW_STYLE = BUILDER.comment("How snow on the ground looks. DUSTING is flat and see-through, so you can still tell blocks apart. LAYER is thick and opaque.")
+            .translation("trueseasons.configuration.snowStyle").defineEnum("snowStyle", SnowStyle.DUSTING);
         GROUND_DETAILS = flag("groundDetails", true, "Scatter fallen leaves in autumn and tiny meadow flowers in spring and summer.");
         BUILDER.pop().push("air");
         SEASONAL_WEATHER = flag("seasonalWeather", true, "Let rain fall as snow in winter and vary its strength through the year.");

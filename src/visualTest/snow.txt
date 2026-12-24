@@ -1,0 +1,64 @@
+# The two styles of snow over many kinds of ground, then over real terrain.
+server gamerule advance_time false
+server gamerule advance_weather false
+server gamerule send_command_feedback false
+server weather clear
+server gamemode spectator @a
+hide
+snow DUSTING
+server time set 5000
+client trueseasons date 1 15
+biome minecraft:plains 0
+server execute as @a at @s run tp @s ~ 150 ~ 0 48
+wait 60
+server execute as @a at @s run fill ~6 144 ~3 ~8 144 ~5 minecraft:grass_block
+server execute as @a at @s run fill ~3 144 ~3 ~5 144 ~5 minecraft:stone
+server execute as @a at @s run fill ~0 144 ~3 ~2 144 ~5 minecraft:cobblestone
+server execute as @a at @s run fill ~-3 144 ~3 ~-1 144 ~5 minecraft:dirt
+server execute as @a at @s run fill ~-6 144 ~3 ~-4 144 ~5 minecraft:gravel
+server execute as @a at @s run fill ~-9 144 ~3 ~-7 144 ~5 minecraft:sand
+server execute as @a at @s run fill ~6 144 ~6 ~8 144 ~8 minecraft:oak_planks
+server execute as @a at @s run fill ~3 144 ~6 ~5 144 ~8 minecraft:bricks
+server execute as @a at @s run fill ~0 144 ~6 ~2 144 ~8 minecraft:podzol
+server execute as @a at @s run fill ~-3 144 ~6 ~-1 144 ~8 minecraft:coal_ore
+server execute as @a at @s run fill ~-6 144 ~6 ~-4 144 ~8 minecraft:iron_ore
+server execute as @a at @s run fill ~-9 144 ~6 ~-7 144 ~8 minecraft:diamond_ore
+server execute as @a at @s run fill ~6 144 ~9 ~8 144 ~11 minecraft:white_concrete
+server execute as @a at @s run fill ~3 144 ~9 ~5 144 ~11 minecraft:black_concrete
+server execute as @a at @s run fill ~0 144 ~9 ~2 144 ~11 minecraft:deepslate_tiles
+server execute as @a at @s run fill ~-3 144 ~9 ~-1 144 ~11 minecraft:mossy_cobblestone
+server execute as @a at @s run fill ~-6 144 ~9 ~-4 144 ~11 minecraft:oak_log
+server execute as @a at @s run fill ~-9 144 ~9 ~-7 144 ~11 minecraft:spruce_leaves
+server execute as @a at @s run fill ~6 144 ~12 ~8 144 ~14 minecraft:netherrack
+server execute as @a at @s run fill ~3 144 ~12 ~5 144 ~14 minecraft:stone_bricks
+server execute as @a at @s run fill ~0 144 ~12 ~2 144 ~14 minecraft:clay
+server execute as @a at @s run fill ~-3 144 ~12 ~-1 144 ~14 minecraft:moss_block
+server execute as @a at @s run fill ~-6 144 ~12 ~-4 144 ~14 minecraft:hay_block
+server execute as @a at @s run fill ~-9 144 ~12 ~-7 144 ~14 minecraft:copper_block
+server execute as @a at @s run tp @s ~0.5 150 ~1.5 0 48
+wait 40
+chunks
+shot s_blocks_dusting
+server execute as @a at @s run tp @s ~1 145.2 ~3.5 20 40
+wait 20
+shot s_near
+server execute as @a at @s run tp @s ~-1 150 ~-3.5 0 48
+wait 10
+snow LAYER
+chunks
+shot s_blocks_layer
+snow DUSTING
+biome minecraft:forest 6
+server execute as @a at @s run tp @s ~ ~ ~ 45 22
+wait 40
+chunks
+wait 20
+shot s_forest_dusting
+server execute as @a at @s run tp @s ~ ~-6 ~ 45 25
+wait 20
+shot s_forest_near
+server execute as @a at @s run tp @s ~ ~6 ~ 45 22
+client trueseasons date 12 3
+chunks
+shot s_forest_early
+quit

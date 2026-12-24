@@ -1,6 +1,8 @@
 package com.trueseasons.visualtest;
 
 import com.mojang.logging.LogUtils;
+import com.trueseasons.Config;
+import com.trueseasons.client.ClientEvents;
 import com.trueseasons.client.LeafKind;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -44,6 +46,7 @@ import org.slf4j.Logger;
  * chunks              wait until everything in view has been drawn
  * shot NAME           save screenshots/NAME.png
  * hide                hide the HUD
+ * snow STYLE          switch the snow style setting
  * branches            measure every bare leaf block within 48 blocks: nothing may stick out of it, and none may be empty
  * quit
  * </pre>
@@ -119,6 +122,11 @@ public final class VisualTest {
                 wait = 4;
             }
             case "hide" -> minecraft.gui.hud.toggle();
+            case "snow" -> {
+                Config.SNOW_STYLE.set(Config.SnowStyle.valueOf(words[1]));
+                ClientEvents.requestRefresh();
+                wait = 10;
+            }
             case "branches" -> measureBranches(minecraft);
             case "quit" -> minecraft.stop();
             default -> LOGGER.error("[visualtest] unknown instruction {}", line);

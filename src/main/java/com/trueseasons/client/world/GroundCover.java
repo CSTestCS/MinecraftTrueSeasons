@@ -80,7 +80,11 @@ public final class GroundCover {
                 if (Climate.seasonality(climate) > 0) {
                     boolean covered = snow && isSnowy(region, pos, state, season, climate);
                     if (covered) {
-                        renderSnow(painter, models, pos, season, climate);
+                        if (Config.SNOW_STYLE.get() == Config.SnowStyle.LAYER) {
+                            renderSnow(painter, models, pos, season, climate);
+                        } else {
+                            renderDusting(painter, models, pos, state, season, climate);
+                        }
                     }
                     if (details && !(aboveState.getBlock() instanceof LeafLitterBlock)) {
                         if (!covered && season.litter > 0) {
@@ -157,6 +161,17 @@ public final class GroundCover {
             }
         }
         painter.onTop(pos, models.snow(Climate.snow(season, climate) > 0.7F, openSides));
+    }
+
+    /** Heavier and lighter patches, a few blocks across, that thicken as winter goes on. */
+    private static void renderDusting(Painter painter, Decorations models, BlockPos pos, BlockState state, SeasonState season, int climate) {
+        float amount = Climate.snow(season, climate) * 2.1F + (Noise.smooth(pos.getX(), pos.getZ(), 4.5F, 67) - 0.5F) * 3.2F
+            + (Noise.unit(pos, 68) - 0.5F) * 0.9F;
+        int level = Math.clamp((int) amount, 0, SnowMasks.LEVELS - 1);
+        // A copy, because models may hold on to the position they are given.
+        for (BlockStateModel dusting : models.dusting.on(painter.level, pos.immutable(), state, level)) {
+            painter.onTop(pos, dusting);
+        }
     }
 
     private static void renderLitter(Painter painter, Decorations models, BlockPos pos, BlockState state, SeasonState season, int climate) {

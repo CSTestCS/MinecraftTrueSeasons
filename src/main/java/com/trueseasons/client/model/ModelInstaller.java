@@ -3,6 +3,7 @@ package com.trueseasons.client.model;
 import com.trueseasons.TrueSeasons;
 import com.trueseasons.client.LeafKind;
 import com.trueseasons.client.world.Decorations;
+import com.trueseasons.client.world.SnowDusting;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
@@ -40,7 +41,7 @@ public final class ModelInstaller {
             return wrapped.computeIfAbsent(model, original -> new SeasonalLeavesModel(original, kind, barkOf, atlas.getSprite(kind.logTexture), snow, bud,
                 sprite(atlas, Identifier.withDefaultNamespace(plain)), blossom));
         });
-        Decorations.rebuild(id -> sprite(atlas, id));
+        Decorations.rebuild(id -> sprite(atlas, id), new SnowDusting(models, atlas::getSprite));
     }
 
     private static TextureAtlasSprite sprite(SpriteLoader.Preparations atlas, Identifier id) {
