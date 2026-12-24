@@ -1,5 +1,6 @@
 package com.trueseasons.client.model;
 
+import com.trueseasons.Config;
 import com.trueseasons.client.LeafKind;
 import com.trueseasons.season.Climate;
 import com.trueseasons.season.Noise;
@@ -106,7 +107,9 @@ public final class SeasonalLeavesModel extends DelegateBlockStateModel {
         List<BlockStateModelPart> parts) {
         SeasonState season = SeasonClock.get();
         int own = state.getValue(LeavesBlock.DISTANCE);
-        boolean snowy = Climate.snow(season, climate) > 0.25F + Noise.unit(pos, 44) * 0.5F;
+        // Ridges of snow go with the thick style; otherwise branches are dusted along with the ground.
+        boolean snowy = Config.SNOW_COVER.get() && Config.SNOW_STYLE.get() == Config.SnowStyle.LAYER
+            && Climate.snow(season, climate) > 0.25F + Noise.unit(pos, 44) * 0.5F;
         boolean budding = season.buds > 0 && Noise.unit(pos, 45) < season.buds;
         Direction parent = parentOf(level, pos, own);
         if (parent != null) {

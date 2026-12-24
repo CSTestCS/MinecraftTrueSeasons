@@ -185,6 +185,11 @@ public final class GroundCover {
      * @return which level of {@link SnowMasks} to use, or -1 for none
      */
     private static int dustingLevel(BlockAndTintGetter level, BlockPos pos, BlockState state, BlockState above, SeasonState season) {
+        if (LeafKind.isBare(level, pos, state)) {
+            // Light still dims inside a crown as if it had leaves, so be generous.
+            float amount = snowiness(level, pos, season);
+            return amount <= 0 || level.getBrightness(LightLayer.SKY, pos) < 6 ? -1 : maskLevel(pos, amount);
+        }
         if (!above.getFluidState().isEmpty() || !state.getFluidState().isEmpty() || state.is(Blocks.REDSTONE_WIRE)
             || state.is(Blocks.SNOW) || state.is(Blocks.SNOW_BLOCK) || state.is(Blocks.POWDER_SNOW)
             || state.getBlock() instanceof VegetationBlock && !state.is(Blocks.LILY_PAD)
@@ -193,9 +198,13 @@ public final class GroundCover {
             return -1;
         }
         float amount = snowiness(level, pos, season);
-        if (amount <= 0 || state.getLightEmission(level, pos) > 0 || !isExposed(level, pos) || LeafKind.isBare(level, pos, state)) {
+        if (amount <= 0 || state.getLightEmission(level, pos) > 0 || !isExposed(level, pos)) {
             return -1;
         }
+        return maskLevel(pos, amount);
+    }
+
+    private static int maskLevel(BlockPos pos, float amount) {
         float depth = amount * 0.95F + (Noise.smooth(pos.getX(), pos.getZ(), 4.5F, 67) - 0.5F) * 0.7F + (Noise.unit(pos, 68) - 0.5F) * 0.14F;
         return depth < 0 ? -1 : Math.min((int) (depth * SnowMasks.LEVELS), SnowMasks.LEVELS - 1);
     }

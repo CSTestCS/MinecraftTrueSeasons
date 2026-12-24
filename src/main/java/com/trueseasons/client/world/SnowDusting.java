@@ -29,8 +29,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A see-through layer of snow, cut to the shape of whatever it lies on. It copies the faces the block is really drawn with,
- * so it fits stairs, fences and anvils as well as full blocks, and the masks from {@link SnowMasks} line up with the
- * texture underneath. Every upper face gets snow, and the sides below it get a fringe that thins out downwards.
+ * so it fits stairs, fences, anvils and bare branches as well as full blocks, and the masks from {@link SnowMasks} line up with the
+ * texture underneath. Every upper face gets snow
+ * unless the block above covers all of it, and the sides below it get a fringe that thins out downwards.
  */
 public final class SnowDusting {
     static final int OPACITY_STEPS = 16;
@@ -79,12 +80,19 @@ public final class SnowDusting {
         List<BlockStateModelPart> parts = new ArrayList<>();
         // The same seed as the block itself, for blocks that are turned at random.
         model.collectParts(level, pos, state, RandomSource.createThreadLocalInstance(state.getSeed(pos)), parts);
+        if (LeafKind.isBare(level, pos, state)) {
+            return onBranches(parts, amount, opacity);
+        }
         List<BakedQuad> tops = new ArrayList<>();
         for (BlockStateModelPart part : parts) {
             for (Direction side : Direction.values()) {
                 findTops(part.getQuads(side), tops);
             }
             findTops(part.getQuads(null), tops);
+        }
+        List<Area> lid = tops.isEmpty() ? List.of() : undersideOf(level, pos.above());
+        if (!lid.isEmpty()) {
+            tops.removeIf(top -> lowest(top) > 0.99F && Area.of(top).isWithin(lid));
         }
         if (tops.isEmpty()) {
             return null;
@@ -112,9 +120,105 @@ public final class SnowDusting {
             findSides(part.getQuads(null), tops, sides);
         }
         for (BakedQuad side : sides) {
+            // Where the block above comes right up to this edge, there is no snow that could hang over it.
+            if (!lid.isEmpty() && highest(side) > 0.99F && Area.behind(side).isWithin(lid)) {
+                continue;
+            }
             add(snow, cache.computeIfAbsent(new Key(side, look), key -> fringe(key.face, amount, opacity)));
         }
         return snow.isEmpty() ? null : new Pile(snow);
+    }
+
+    /** Branches have no fringe; whatever faces the sky at all gets its share. */
+    private @Nullable BlockStateModel onBranches(List<BlockStateModelPart> parts, int amount, int opacity) {
+        if (cache.size() > CACHE_LIMIT) {
+            cache.clear();
+        }
+        int look = amount * (OPACITY_STEPS + 1) + opacity;
+        List<BlockStateModelPart> snow = new ArrayList<>();
+        for (BlockStateModelPart part : parts) {
+            for (BakedQuad quad : part.getQuads(null)) {
+                if (normal(quad).y > 0.3F) {
+                    add(snow, cache.computeIfAbsent(new Key(quad, look), key -> cover(key.face, amount, opacity)));
+                }
+            }
+        }
+        return snow.isEmpty() ? null : new Pile(snow);
+    }
+
+    /** The parts of the block at {@code pos} that rest directly on the block below it. */
+    private List<Area> undersideOf(BlockAndTintGetter level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        BlockStateModel model = state.isAir() || LeafKind.of(state) != null ? null : models.get(state);
+        if (model == null) {
+            return List.of();
+        }
+        List<BlockStateModelPart> parts = new ArrayList<>();
+        model.collectParts(level, pos, state, RandomSource.createThreadLocalInstance(state.getSeed(pos)), parts);
+        List<Area> found = new ArrayList<>();
+        for (BlockStateModelPart part : parts) {
+            for (BakedQuad quad : part.getQuads(Direction.DOWN)) {
+                addUnderside(quad, found);
+            }
+            for (BakedQuad quad : part.getQuads(null)) {
+                addUnderside(quad, found);
+            }
+        }
+        return found;
+    }
+
+    private static void addUnderside(BakedQuad quad, List<Area> found) {
+        if (highest(quad) < 0.01F && lowest(quad) > -0.01F && normal(quad).y < -0.9F) {
+            found.add(Area.of(quad));
+        }
+    }
+
+    /** A rectangle seen from above. */
+    private record Area(float minX, float minZ, float maxX, float maxZ) {
+        private static final float SLACK = 0.005F;
+
+        static Area of(BakedQuad quad) {
+            Vector3f min = new Vector3f(quad.position0());
+            Vector3f max = new Vector3f(quad.position0());
+            for (int i = 1; i < 4; i++) {
+                min.min(quad.position(i));
+                max.max(quad.position(i));
+            }
+            return new Area(min.x, min.z, max.x, max.z);
+        }
+
+        /** The narrow strip of the top just behind the upper edge of an upright face. */
+        static Area behind(BakedQuad side) {
+            Vector3f inwards = normal(side).mul(-PIXEL / 2);
+            Area edge = of(side);
+            return new Area(edge.minX + Math.min(0, inwards.x), edge.minZ + Math.min(0, inwards.z), edge.maxX + Math.max(0, inwards.x),
+                edge.maxZ + Math.max(0, inwards.z));
+        }
+
+        /** Is every bit of this covered by the others together? */
+        boolean isWithin(List<Area> covers) {
+            return isWithin(covers, 0);
+        }
+
+        private boolean isWithin(List<Area> covers, int next) {
+            if (maxX - minX < SLACK || maxZ - minZ < SLACK) {
+                return true;
+            }
+            if (next == covers.size()) {
+                return false;
+            }
+            Area cover = covers.get(next);
+            float x0 = Math.max(minX, cover.minX);
+            float x1 = Math.min(maxX, cover.maxX);
+            float z0 = Math.max(minZ, cover.minZ);
+            float z1 = Math.min(maxZ, cover.maxZ);
+            if (x0 >= x1 || z0 >= z1) {
+                return isWithin(covers, next + 1);
+            }
+            // Whatever sticks out on each side has to be covered by the rest.
+            return new Area(minX, minZ, x0, maxZ).isWithin(covers, next + 1) && new Area(x1, minZ, maxX, maxZ).isWithin(covers, next + 1)
+                && new Area(x0, minZ, x1, z0).isWithin(covers, next + 1) && new Area(x0, z1, x1, maxZ).isWithin(covers, next + 1);
+        }
     }
 
     private static void add(List<BlockStateModelPart> snow, BlockStateModelPart part) {
@@ -185,6 +289,10 @@ public final class SnowDusting {
         return Math.max(Math.max(quad.position0().y(), quad.position1().y()), Math.max(quad.position2().y(), quad.position3().y()));
     }
 
+    private static float lowest(BakedQuad quad) {
+        return Math.min(Math.min(quad.position0().y(), quad.position1().y()), Math.min(quad.position2().y(), quad.position3().y()));
+    }
+
     private static Vector3f normal(BakedQuad quad) {
         Vector3f across = new Vector3f(quad.position2()).sub(quad.position0());
         return across.cross(new Vector3f(quad.position3()).sub(quad.position1())).normalize();
@@ -222,11 +330,12 @@ public final class SnowDusting {
         if (mask == null) {
             return NOTHING;
         }
+        Vector3f lift = normal(top).mul(LIFT);
         Vector3f[] at = new Vector3f[4];
         float[] u = new float[4];
         float[] v = new float[4];
         for (int i = 0; i < 4; i++) {
-            at[i] = new Vector3f(top.position(i)).add(0, LIFT, 0);
+            at[i] = new Vector3f(top.position(i)).add(lift);
             u[i] = u(top, i);
             v[i] = v(top, i);
         }
