@@ -2,6 +2,8 @@ server gamerule advance_time false
 server weather clear
 server gamemode spectator @a
 hide
+snow DUSTING
+branch BLOCKY
 server time set 5000
 client trueseasons date 1 15
 biome minecraft:plains 0
@@ -27,22 +29,8 @@ chunks
 wait 20
 shot k_b
 branches
-server execute as @a at @s run tp @s ~-46 145 ~9 0 0
-wait 60
+server execute as @a at @s run tp @s ~-46 144 ~6 0 -5
+wait 40
+chunks
 shot k_close
-biome minecraft:dark_forest 14
-server execute as @a at @s run tp @s ~ ~ ~ 45 30
-wait 40
-chunks
-wait 40
-server execute as @a at @s run tp @s ~ ~ ~
-shot k_dark
-branches
-biome minecraft:forest 6
-server execute as @a at @s run tp @s ~ ~ ~ 45 5
-wait 40
-chunks
-wait 40
-shot k_forest
-branches
 quit

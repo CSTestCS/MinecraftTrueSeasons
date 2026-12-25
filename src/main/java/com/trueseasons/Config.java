@@ -17,6 +17,13 @@ public final class Config {
         LAYER
     }
 
+    public enum BranchStyle {
+        /** Square beams at right angles or 45 degrees, forking from a few main limbs. */
+        BLOCKY,
+        /** Tapering, crooked and tangled. */
+        GNARLED
+    }
+
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
     // calendar
@@ -25,6 +32,7 @@ public final class Config {
     // trees
     public static final ModConfigSpec.BooleanValue SEASONAL_COLORS;
     public static final ModConfigSpec.BooleanValue BARE_BRANCHES;
+    public static final ModConfigSpec.EnumValue<BranchStyle> BRANCH_STYLE;
     public static final ModConfigSpec.BooleanValue PLACED_LEAVES;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> EVERGREENS;
     // ground
@@ -57,6 +65,8 @@ public final class Config {
         BUILDER.pop().push("trees");
         SEASONAL_COLORS = flag("seasonalColors", true, "Tint grass and leaves to match the season.");
         BARE_BRANCHES = flag("bareBranches", true, "Replace the leaves of deciduous trees with 3D branches in late autumn and winter.");
+        BRANCH_STYLE = BUILDER.comment("Shape of bare branches. BLOCKY is square and orderly, at 45 and 90 degree angles only. GNARLED is tapering, crooked and dense.")
+            .translation("trueseasons.configuration.branchStyle").defineEnum("branchStyle", BranchStyle.BLOCKY);
         PLACED_LEAVES = flag("placedLeavesFall", false, "Also bare leaf blocks placed by players. When off, hedges keep russet winter leaves.");
         EVERGREENS = BUILDER.comment("Leaf blocks that never drop their leaves. Entries match a full id, or any part of the block name.")
             .translation("trueseasons.configuration.evergreens")

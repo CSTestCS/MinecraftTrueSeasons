@@ -103,7 +103,7 @@ public final class SnowDusting {
         int look = amount * (OPACITY_STEPS + 1) + opacity;
         List<BlockStateModelPart> snow = new ArrayList<>();
         for (BakedQuad top : tops) {
-            add(snow, cache.computeIfAbsent(new Key(top, look), key -> cover(key.face, amount, opacity)));
+            add(snow, cache.computeIfAbsent(new Key(top, look), key -> cover(key.face, amount, opacity, false)));
         }
         List<BakedQuad> sides = new ArrayList<>();
         for (Direction side : Direction.Plane.HORIZONTAL) {
@@ -139,7 +139,8 @@ public final class SnowDusting {
         for (BlockStateModelPart part : parts) {
             for (BakedQuad quad : part.getQuads(null)) {
                 if (normal(quad).y > 0.3F) {
-                    add(snow, cache.computeIfAbsent(new Key(quad, look), key -> cover(key.face, amount, opacity)));
+                    boolean evenly = !part.useAmbientOcclusion();
+                    add(snow, cache.computeIfAbsent(new Key(quad, look), key -> cover(key.face, amount, opacity, evenly)));
                 }
             }
         }
@@ -325,7 +326,7 @@ public final class SnowDusting {
         return mask != null ? mask : under.transparency() == Transparency.NONE ? plain : null;
     }
 
-    private BlockStateModelPart cover(BakedQuad top, int amount, int opacity) {
+    private BlockStateModelPart cover(BakedQuad top, int amount, int opacity, boolean evenly) {
         TextureAtlasSprite mask = maskFor(top.materialInfo().sprite());
         if (mask == null) {
             return NOTHING;
@@ -341,7 +342,7 @@ public final class SnowDusting {
         }
         QuadCollection.Builder quads = new QuadCollection.Builder();
         quads.addUnculledFace(snow(mask, Direction.UP, at, u, v, amount, opacity));
-        return Quads.part(quads, mask);
+        return evenly ? Quads.evenlyLit(quads, mask) : Quads.part(quads, mask);
     }
 
     /** One strip per pixel downwards, each with less snow than the one above. The dark pixels make the ragged edge. */

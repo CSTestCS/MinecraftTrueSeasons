@@ -14,7 +14,7 @@ import net.minecraft.util.RandomSource;
 import org.joml.Vector3f;
 
 /**
- * Branch geometry for one kind of wood, grown on demand.
+ * The gnarled style of branches for one kind of wood, grown on demand: tapering, crooked and dense.
  *
  * <p>Every bare leaf block owns a <em>joint</em>, a point somewhere inside it. A limb runs from the joint to the face
  * shared with the next block towards the trunk, where that block's own limb picks it up. Both sides derive the meeting
@@ -190,12 +190,15 @@ final class BranchLibrary {
         }
     }
 
+    /** Corners right on the side of the block would be lit from the next block, which is pitch dark if that is a log. */
+    private static final float EDGE = 0.0003F;
+
     /** Orders the corners so that the quad faces along {@code normal}. {@code a-b} is the short edge. */
-    private static BakedQuad outward(BakedQuad.MaterialInfo material, int color, Vector3f normal, Vector3f a, Vector3f b, Vector3f c, Vector3f d,
+    static BakedQuad outward(BakedQuad.MaterialInfo material, int color, Vector3f normal, Vector3f a, Vector3f b, Vector3f c, Vector3f d,
         float u, float v, float width, float run) {
         // Cuts limbs off flush with the side of the block, where the next block carries on.
         for (Vector3f corner : new Vector3f[] {a, b, c, d}) {
-            corner.set(Math.clamp(corner.x, 0F, 1F), Math.clamp(corner.y, 0F, 1F), Math.clamp(corner.z, 0F, 1F));
+            corner.set(Math.clamp(corner.x, EDGE, 1 - EDGE), Math.clamp(corner.y, EDGE, 1 - EDGE), Math.clamp(corner.z, EDGE, 1 - EDGE));
         }
         Direction shade = Direction.getApproximateNearest(normal.x, normal.y, normal.z);
         Vector3f facing = new Vector3f(b).sub(a).cross(new Vector3f(d).sub(a));

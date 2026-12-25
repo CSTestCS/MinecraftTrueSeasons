@@ -29,6 +29,7 @@
   "trueseasons.configuration.astronomicalSeasons": "Astronomical Seasons",
   "trueseasons.configuration.seasonalColors": "Seasonal Colors",
   "trueseasons.configuration.bareBranches": "Bare Winter Branches",
+  "trueseasons.configuration.branchStyle": "Branch Style",
   "trueseasons.configuration.placedLeavesFall": "Placed Leaves Fall Too",
   "trueseasons.configuration.evergreens": "Evergreen Leaves",
   "trueseasons.configuration.snowCover": "Snow Cover",

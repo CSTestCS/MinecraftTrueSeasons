@@ -15,7 +15,12 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import com.mojang.blaze3d.vertex.QuadInstance;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.BlockModelLighter;
+import net.minecraft.client.model.geom.builders.UVPair;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
@@ -50,6 +55,7 @@ import org.slf4j.Logger;
  * shot NAME           save screenshots/NAME.png
  * hide                hide the HUD
  * snow STYLE          switch the snow style setting
+ * branch STYLE        switch the branch style setting
  * minutes BUILD DELAY FADE  how fast snow builds up and fades
  * depth               log the snow depth
  * rejoin              leave the world and open it again
@@ -133,6 +139,11 @@ public final class VisualTest {
                 ClientEvents.requestRefresh();
                 wait = 10;
             }
+            case "branch" -> {
+                Config.BRANCH_STYLE.set(Config.BranchStyle.valueOf(words[1]));
+                ClientEvents.requestRefresh();
+                wait = 10;
+            }
             case "minutes" -> {
                 String[] args = words[1].split(" ");
                 Config.SNOW_BUILD_MINUTES.set(Double.parseDouble(args[0]));
@@ -159,6 +170,10 @@ public final class VisualTest {
         int empty = 0;
         int outside = 0;
         long quads = 0;
+        int dark = 0;
+        int misprinted = 0;
+        BlockModelLighter lighter = net.neoforged.neoforge.client.model.ao.EnhancedBlockModelLighter.newInstance();
+        QuadInstance lit = new QuadInstance();
         Map<String, Integer> kinds = new TreeMap<>();
         int[] corners = new int[9];
         BlockPos center = minecraft.player.blockPosition();
@@ -168,6 +183,7 @@ public final class VisualTest {
                 continue;
             }
             bare++;
+            lighter.reset();
             kinds.merge(state.getBlock().toString(), 1, Integer::sum);
             List<BlockStateModelPart> parts = new ArrayList<>();
             models.get(state).collectParts(level, pos.immutable(), state, RandomSource.create(state.getSeed(pos)), parts);
@@ -176,6 +192,30 @@ public final class VisualTest {
             for (BlockStateModelPart part : parts) {
                 for (BakedQuad quad : part.getQuads(null)) {
                     quads++;
+                    var sprite = quad.materialInfo().sprite();
+                    boolean misprint = false;
+                    for (long uv : new long[] {quad.packedUV0(), quad.packedUV1(), quad.packedUV2(), quad.packedUV3()}) {
+                        float u = UVPair.unpackU(uv);
+                        float v = UVPair.unpackV(uv);
+                        misprint |= u < sprite.getU0() - 1.0E-5F || u > sprite.getU1() + 1.0E-5F || v < sprite.getV0() - 1.0E-5F || v > sprite.getV1() + 1.0E-5F;
+                    }
+                    misprinted += misprint ? 1 : 0;
+                    if (part.useAmbientOcclusion()) {
+                        lighter.prepareQuadAmbientOcclusion(level, state, pos.immutable(), quad, lit);
+                    } else {
+                        lighter.prepareQuadFlat(level, state, pos.immutable(), -1, quad, lit);
+                    }
+                    int light = 0;
+                    for (int i = 0; i < 4; i++) {
+                        light = Math.max(light, Math.min(lit.getBrightness(i), LightCoordsUtil.smoothSky(lit.getLightCoords(i))));
+                    }
+                    // Only outdoors: leaves can be buried in real shade as well.
+                    if (light < 25 && level.getBrightness(LightLayer.SKY, pos) > 8) {
+                        if (dark++ < 6) {
+                            LOGGER.info("[visualtest] dark {} facing {} light {} brightness {}: {} {} {} {}", pos.toShortString(), quad.direction(),
+                                Integer.toHexString(lit.getLightCoords(0)), lit.getBrightness(0), quad.position0(), quad.position1(), quad.position2(), quad.position3());
+                        }
+                    }
                     for (Vector3fc v : List.of(quad.position0(), quad.position1(), quad.position2(), quad.position3())) {
                         leaves |= Math.min(v.x(), Math.min(v.y(), v.z())) < -1.0E-5F || Math.max(v.x(), Math.max(v.y(), v.z())) > 1 + 1.0E-5F;
                         // Which eighths of the block have any wood in them?
@@ -187,7 +227,7 @@ public final class VisualTest {
             empty += reached == 0 ? 1 : 0;
             corners[Integer.bitCount(reached)]++;
         }
-        LOGGER.info("[visualtest] BRANCHES {}: {} bare blocks, {} empty, {} sticking out, {} quads each; blocks by eighths filled {}; {}",
-            bare > 0 && empty == 0 && outside == 0 ? "PASS" : "FAIL", bare, empty, outside, quads / Math.max(1, bare), Arrays.toString(corners), kinds);
+        LOGGER.info("[visualtest] BRANCHES {}: {} bare blocks, {} empty, {} sticking out, {} dark, {} misprinted, {} quads each; blocks by eighths filled {}; {}",
+            bare > 0 && empty == 0 && outside == 0 && dark == 0 && misprinted == 0 ? "PASS" : "FAIL", bare, empty, outside, dark, misprinted, quads / Math.max(1, bare), Arrays.toString(corners), kinds);
     }
 }

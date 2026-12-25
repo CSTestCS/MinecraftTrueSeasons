@@ -16,7 +16,8 @@ import org.jspecify.annotations.Nullable;
 
 /** Helpers for building quads directly, without going through model files. Positions are in blocks. */
 public final class Quads {
-    public static final BlockStateModelPart NOTHING = new Part(QuadCollection.EMPTY, new Material.Baked(null, false));
+    private static final float TILT = 1.0E-4F;
+    public static final BlockStateModelPart NOTHING = new Part(QuadCollection.EMPTY, new Material.Baked(null, false), true);
 
     private Quads() {
     }
@@ -75,18 +76,31 @@ public final class Quads {
     }
 
     public static BlockStateModelPart part(QuadCollection.Builder quads, TextureAtlasSprite particle) {
-        return new Part(quads.build(), new Material.Baked(particle, false));
+        return new Part(quads.build(), new Material.Baked(particle, false), true);
     }
 
-    private record Part(QuadCollection quads, Material.Baked particleMaterial) implements BlockStateModelPart {
+    /**
+     * Lit evenly by the light in the block itself.
+     *
+     * <p>Leaves count as full blocks, and for those the game lights every level or upright face from the block next door, even
+     * if the face is well inside. Beside a log that is pitch black. Tilting the faces by a hair avoids it.
+     */
+    public static BlockStateModelPart evenlyLit(QuadCollection.Builder quads, TextureAtlasSprite particle) {
+        QuadCollection.Builder tilted = new QuadCollection.Builder();
+        for (BakedQuad quad : quads.build().getQuads(null)) {
+            Vector3f corner = new Vector3f(quad.position0());
+            int axis = quad.direction().getAxis().ordinal();
+            corner.setComponent(axis, corner.get(axis) + (corner.get(axis) < 0.5F ? TILT : -TILT));
+            tilted.addUnculledFace(new BakedQuad(corner, quad.position1(), quad.position2(), quad.position3(), quad.packedUV0(), quad.packedUV1(),
+                quad.packedUV2(), quad.packedUV3(), quad.direction(), quad.materialInfo(), quad.bakedNormals(), quad.bakedColors()));
+        }
+        return new Part(tilted.build(), new Material.Baked(particle, false), false);
+    }
+
+    private record Part(QuadCollection quads, Material.Baked particleMaterial, boolean useAmbientOcclusion) implements BlockStateModelPart {
         @Override
         public List<BakedQuad> getQuads(@Nullable Direction direction) {
             return quads.getQuads(direction);
-        }
-
-        @Override
-        public boolean useAmbientOcclusion() {
-            return true;
         }
 
         @Override

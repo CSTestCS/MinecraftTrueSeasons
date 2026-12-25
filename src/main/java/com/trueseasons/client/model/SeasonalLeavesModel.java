@@ -33,12 +33,17 @@ public final class SeasonalLeavesModel extends DelegateBlockStateModel {
         Direction.DOWN, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.UP
     };
 
+    /** Neighbouring chunk sections are only available this far out while building one. */
+    private static final int LONGEST_LIMB = 15;
+
     private final LeafKind kind;
     private final Function<BlockState, @Nullable TextureAtlasSprite> barkOf;
     private final @Nullable TextureAtlasSprite ownBark;
     /** One library per kind of bark: where crowns touch, a leaf block may hang from a different kind of tree. */
     private final Map<TextureAtlasSprite, BranchLibrary> branches = new ConcurrentHashMap<>();
     private final Function<TextureAtlasSprite, BranchLibrary> newLibrary;
+    private final Map<TextureAtlasSprite, BlockyBranches> blocky = new ConcurrentHashMap<>();
+    private final Function<TextureAtlasSprite, BlockyBranches> newBlocky;
     private final BlockStateModelPart plainLeaves;
     private final BlockStateModelPart blossom;
 
@@ -50,6 +55,7 @@ public final class SeasonalLeavesModel extends DelegateBlockStateModel {
         this.ownBark = ownBark;
         int budColor = ARGB.opaque(kind.look == LeafKind.Look.SPRING_ONLY ? 0xF29CC4 : 0xA9C95A);
         this.newLibrary = bark -> new BranchLibrary(bark, snow, bud, budColor);
+        this.newBlocky = bark -> new BlockyBranches(bark, snow, bud, budColor);
         this.plainLeaves = cube(Quads.material(plainLeaves, 0, true), -1, 0);
         this.blossom = cube(Quads.material(blossom, -1, true), ARGB.opaque(kind.blossom), 0.004F);
     }
@@ -75,7 +81,7 @@ public final class SeasonalLeavesModel extends DelegateBlockStateModel {
         if (kind.isBare(state, pos, climate)) {
             TextureAtlasSprite bark = barkAt(level, pos, state);
             if (bark != null) {
-                growBranches(branches.computeIfAbsent(bark, newLibrary), level, pos, state, climate, parts);
+                growBranches(bark, level, pos, state, climate, parts);
                 return;
             }
         }
@@ -92,18 +98,19 @@ public final class SeasonalLeavesModel extends DelegateBlockStateModel {
     /** Follows the limb back to the log it grows from. Every block along a limb ends up at the same log, so they all match. */
     private @Nullable TextureAtlasSprite barkAt(BlockAndTintGetter level, BlockPos pos, BlockState state) {
         BlockPos.MutableBlockPos cursor = pos.mutable();
-        for (int distance = state.getValue(LeavesBlock.DISTANCE); distance > 0; distance--) {
+        int distance = state.getValue(LeavesBlock.DISTANCE);
+        for (int step = 0; distance > 0; step++) {
             Direction parent = parentOf(level, cursor, distance);
-            if (parent == null) {
+            if (parent == null || step == LONGEST_LIMB) {
                 return ownBark;
             }
-            cursor.move(parent);
+            distance = LeavesBlock.getOptionalDistanceAt(level.getBlockState(cursor.move(parent))).orElse(0);
         }
         TextureAtlasSprite bark = barkOf.apply(level.getBlockState(cursor));
         return bark != null ? bark : ownBark;
     }
 
-    private void growBranches(BranchLibrary branches, BlockAndTintGetter level, BlockPos pos, BlockState state, int climate,
+    private void growBranches(TextureAtlasSprite bark, BlockAndTintGetter level, BlockPos pos, BlockState state, int climate,
         List<BlockStateModelPart> parts) {
         SeasonState season = SeasonClock.get();
         int own = state.getValue(LeavesBlock.DISTANCE);
@@ -112,6 +119,20 @@ public final class SeasonalLeavesModel extends DelegateBlockStateModel {
             && Climate.snow(season, climate) > 0.25F + Noise.unit(pos, 44) * 0.5F;
         boolean budding = season.buds > 0 && Noise.unit(pos, 45) < season.buds;
         Direction parent = parentOf(level, pos, own);
+        if (Config.BRANCH_STYLE.get() == Config.BranchStyle.BLOCKY) {
+            int children = 0;
+            BlockPos.MutableBlockPos beside = new BlockPos.MutableBlockPos();
+            for (Direction side : Direction.values()) {
+                BlockState other = level.getBlockState(beside.setWithOffset(pos, side));
+                if (side != parent && other.getBlock() instanceof LeavesBlock && LeafKind.isBare(level, beside, other)
+                    && parentOf(level, beside, other.getValue(LeavesBlock.DISTANCE)) == side.getOpposite()) {
+                    children |= 1 << side.ordinal();
+                }
+            }
+            parts.add(blocky.computeIfAbsent(bark, newBlocky).grow(pos, parent, children, own, snowy, budding));
+            return;
+        }
+        BranchLibrary branches = this.branches.computeIfAbsent(bark, newLibrary);
         if (parent != null) {
             parts.add(branches.limb(pos, parent, own, own, snowy));
         }
@@ -130,8 +151,11 @@ public final class SeasonalLeavesModel extends DelegateBlockStateModel {
         parts.add(branches.twigs(pos, own, tip, snowy, budding));
     }
 
-    /** The neighbour one step closer to a log. Depends only on the world, so both ends of a limb agree on it. */
+    /** The neighbour this block's limb grows from, on the way to a log. Depends only on the world, so both ends of a limb agree on it. */
     private static @Nullable Direction parentOf(BlockAndTintGetter level, BlockPos pos, int distance) {
+        if (Config.BRANCH_STYLE.get() == Config.BranchStyle.BLOCKY) {
+            return BlockyBranches.parentOf(level, pos, distance);
+        }
         BlockPos.MutableBlockPos neighbor = new BlockPos.MutableBlockPos();
         int roll = Noise.hash(pos, 46) >>> 8;
         int turn = roll & 3;
